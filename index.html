@@ -1,0 +1,994 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Exam Question Paper Generator</title>
+
+<!-- MathJax -->
+<script>
+MathJax = {
+  tex: { inlineMath: [['$','$'],['\\(','\\)']], displayMath: [['$$','$$'],['\\[','\\]']] },
+  options: { skipHtmlTags: ['script','noscript','style','textarea','pre'] }
+};
+</script>
+<script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+
+<style>
+/* ===== FONTS ===== */
+@import url('https://fonts.googleapis.com/css2?family=Libre+Baskerville:ital,wght@0,400;0,700;1,400&family=Source+Sans+3:wght@300;400;500;600;700&display=swap');
+
+/* ===== CSS VARIABLES ===== */
+:root {
+  --ink: #1a1a2e;
+  --ink-light: #3d3d5c;
+  --accent: #1a3a6b;
+  --accent2: #c8102e;
+  --gold: #b8860b;
+  --border: #8899aa;
+  --border-light: #c5d0db;
+  --bg: #f4f1ec;
+  --surface: #fdfbf8;
+  --surface2: #eef0f5;
+  --or-bg: #fff3cd;
+  --or-border: #ffc107;
+  --scheme-col: #e8f5e9;
+  --ui-btn: #1a3a6b;
+  --ui-btn-hover: #0f2547;
+  --danger: #c8102e;
+  --success: #2e7d32;
+  --radius: 4px;
+  --shadow: 0 2px 8px rgba(26,58,107,0.10);
+}
+
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  font-family: 'Source Sans 3', sans-serif;
+  background: var(--bg);
+  color: var(--ink);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+/* ===== TOOLBAR ===== */
+#toolbar {
+  position: fixed; top: 0; left: 0; right: 0; z-index: 1000;
+  background: var(--accent);
+  color: #fff;
+  display: flex; align-items: center; gap: 8px;
+  padding: 8px 16px;
+  box-shadow: 0 2px 12px rgba(0,0,0,0.25);
+  flex-wrap: wrap;
+}
+#toolbar h1 {
+  font-family: 'Libre Baskerville', serif;
+  font-size: 14px; font-weight: 700;
+  letter-spacing: 0.5px;
+  margin-right: 12px;
+  flex: 1;
+}
+.tb-btn {
+  background: rgba(255,255,255,0.15);
+  border: 1px solid rgba(255,255,255,0.3);
+  color: #fff;
+  padding: 5px 13px;
+  border-radius: var(--radius);
+  cursor: pointer;
+  font-size: 12px;
+  font-family: inherit;
+  font-weight: 500;
+  transition: background 0.15s;
+  white-space: nowrap;
+}
+.tb-btn:hover { background: rgba(255,255,255,0.28); }
+.tb-btn.active { background: #fff; color: var(--accent); font-weight: 700; }
+.tb-btn.danger { background: var(--accent2); border-color: var(--accent2); }
+.tb-sep { width: 1px; height: 24px; background: rgba(255,255,255,0.25); margin: 0 4px; }
+
+/* ===== MAIN PAPER ===== */
+#paper-wrap {
+  margin-top: 56px;
+  padding: 24px 16px 60px;
+  display: flex; justify-content: center;
+}
+
+#paper {
+  background: var(--surface);
+  width: 210mm;
+  min-height: 297mm;
+  box-shadow: 0 4px 32px rgba(26,58,107,0.18);
+  padding: 14mm 14mm 18mm;
+  position: relative;
+}
+
+/* ===== HEADER ===== */
+.paper-header {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  border-bottom: 3px double var(--accent);
+  padding-bottom: 10px;
+  margin-bottom: 8px;
+}
+
+.logo-area {
+  width: 72px; min-width: 72px;
+  display: flex; flex-direction: column; align-items: center; gap: 4px;
+}
+.logo-placeholder {
+  width: 64px; height: 64px;
+  border: 2px dashed var(--border);
+  border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  color: var(--border); font-size: 9px; text-align: center; line-height: 1.2;
+  cursor: pointer; background: var(--surface2);
+  overflow: hidden;
+}
+.logo-placeholder img { width: 100%; height: 100%; object-fit: cover; border-radius: 50%; }
+.logo-upload-hint { font-size: 9px; color: var(--border); text-align: center; }
+
+.header-center { flex: 1; text-align: center; }
+
+.field-display { display: inline-block; min-width: 60px; cursor: pointer; border-bottom: 1px dashed var(--border); padding: 0 2px; }
+.field-input {
+  border: none; border-bottom: 2px solid var(--accent);
+  background: transparent; font-family: inherit; color: inherit;
+  text-align: center; outline: none;
+}
+
+.college-name-display {
+  font-family: 'Libre Baskerville', serif;
+  font-size: 16px; font-weight: 700;
+  color: var(--accent);
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  display: block; width: 100%;
+  border: none; outline: none; text-align: center;
+  background: transparent;
+}
+.dept-name {
+  font-size: 12px; font-weight: 600; color: var(--ink-light);
+  text-transform: uppercase; letter-spacing: 0.5px;
+  display: block; width: 100%;
+  border: none; outline: none; text-align: center;
+  background: transparent; margin-top: 2px;
+}
+
+.meta-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: 3px 10px;
+  margin-top: 8px;
+  font-size: 11px;
+}
+.meta-item {
+  display: flex; align-items: center; gap: 4px;
+  border-bottom: 1px solid var(--border-light);
+  padding: 2px 0;
+}
+.meta-label { font-weight: 600; color: var(--ink-light); white-space: nowrap; }
+.meta-val {
+  flex: 1; border: none; outline: none; background: transparent;
+  font-family: inherit; font-size: 11px; color: var(--ink);
+  text-align: left; width: 100%;
+}
+select.meta-val {
+  cursor: pointer;
+  appearance: none;
+  -webkit-appearance: none;
+}
+
+.subject-row {
+  margin-top: 6px;
+  display: flex; align-items: center; gap: 6px; justify-content: center;
+  font-size: 12px;
+}
+.subject-label { font-weight: 700; color: var(--ink-light); }
+#subject-display {
+  font-weight: 700; font-size: 13px; color: var(--accent);
+  cursor: pointer; border-bottom: 1px dashed var(--accent);
+}
+#subject-input {
+  border: none; border-bottom: 2px solid var(--accent);
+  background: transparent; font-family: inherit;
+  font-size: 13px; font-weight: 700; color: var(--accent);
+  text-align: center; outline: none; width: 240px;
+  display: none;
+}
+.edit-btn {
+  font-size: 10px; padding: 2px 7px;
+  background: var(--surface2); border: 1px solid var(--border-light);
+  border-radius: var(--radius); cursor: pointer;
+  color: var(--ink-light); font-family: inherit;
+  transition: all 0.15s;
+}
+.edit-btn:hover { background: var(--accent); color: #fff; border-color: var(--accent); }
+
+/* Instructions */
+.instructions-box {
+  margin: 8px 0;
+  border: 1px solid var(--border-light);
+  border-left: 4px solid var(--accent);
+  border-radius: var(--radius);
+  padding: 6px 10px;
+  background: var(--surface2);
+}
+.instructions-box label {
+  font-size: 10px; font-weight: 700; text-transform: uppercase;
+  letter-spacing: 0.5px; color: var(--accent); display: block; margin-bottom: 3px;
+}
+#instructions-text {
+  width: 100%; border: none; outline: none; background: transparent;
+  font-family: inherit; font-size: 11px; color: var(--ink);
+  resize: vertical; min-height: 38px; line-height: 1.5;
+}
+
+/* ===== QUESTION TABLE ===== */
+.table-wrap { overflow-x: auto; margin: 8px 0; }
+
+#qtable {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 11px;
+}
+#qtable th {
+  background: var(--accent);
+  color: #fff;
+  font-weight: 600;
+  padding: 5px 4px;
+  text-align: center;
+  border: 1px solid #2a5298;
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.3px;
+}
+#qtable td {
+  border: 1px solid var(--border-light);
+  padding: 4px 5px;
+  vertical-align: top;
+}
+#qtable tr.main-q-row > td { background: #f0f4fa; }
+#qtable tr.sub-q-row > td { background: var(--surface); }
+#qtable tr.or-divider-row > td {
+  background: var(--or-bg);
+  border: 1px solid var(--or-border);
+  text-align: center;
+  font-weight: 700;
+  font-size: 11px;
+  color: #856404;
+  letter-spacing: 2px;
+  padding: 3px;
+}
+
+.col-qno { width: 36px; text-align: center; font-weight: 700; }
+.col-question { /* flexible */ }
+.col-marks { width: 38px; text-align: center; }
+.col-bloom { width: 44px; text-align: center; }
+.col-copo { width: 54px; text-align: center; }
+.col-pi { width: 46px; text-align: center; }
+.col-actions { width: 60px; text-align: center; }
+
+/* Scheme col */
+body.scheme-mode .col-scheme { display: table-cell !important; }
+.col-scheme { display: none; background: var(--scheme-col) !important; width: 120px; }
+
+/* editable cells */
+.editable-cell {
+  min-height: 22px;
+  width: 100%; border: none; outline: none;
+  background: transparent; font-family: inherit; font-size: 11px;
+  resize: none; overflow: hidden;
+  line-height: 1.5;
+}
+.editable-cell:focus { background: #fffbe6; border-radius: 2px; }
+select.editable-cell { cursor: pointer; appearance: none; -webkit-appearance: none; }
+
+/* Math preview */
+.math-preview { margin-top: 4px; padding: 2px 4px; background: #f8f9ff; border-radius: 2px; min-height: 20px; }
+
+/* Row action buttons */
+.row-action {
+  font-size: 10px; padding: 2px 5px;
+  border: 1px solid var(--border-light);
+  border-radius: var(--radius); cursor: pointer;
+  background: var(--surface); color: var(--ink-light);
+  font-family: inherit; margin: 1px;
+  transition: all 0.15s;
+}
+.row-action:hover { background: var(--accent); color: #fff; border-color: var(--accent); }
+.row-action.del { color: var(--danger); border-color: #f0b8b8; }
+.row-action.del:hover { background: var(--danger); color: #fff; border-color: var(--danger); }
+
+/* ===== BOTTOM CONTROL BAR ===== */
+#add-controls {
+  display: flex; gap: 8px; margin: 10px 0; flex-wrap: wrap; align-items: center;
+}
+.add-btn {
+  padding: 6px 14px;
+  background: var(--ui-btn); color: #fff;
+  border: none; border-radius: var(--radius);
+  cursor: pointer; font-family: inherit; font-size: 12px; font-weight: 600;
+  transition: background 0.15s;
+}
+.add-btn:hover { background: var(--ui-btn-hover); }
+.add-btn.secondary {
+  background: var(--surface2); color: var(--accent);
+  border: 1px solid var(--accent);
+}
+.add-btn.secondary:hover { background: var(--accent); color: #fff; }
+
+/* ===== EQUATION EDITOR PANEL ===== */
+#eq-panel {
+  position: fixed; bottom: 16px; right: 16px; z-index: 999;
+  background: var(--surface);
+  border: 1px solid var(--border-light);
+  border-radius: 8px;
+  box-shadow: 0 4px 24px rgba(0,0,0,0.18);
+  width: 320px;
+  display: none;
+}
+#eq-panel.open { display: block; }
+.eq-panel-header {
+  background: var(--accent); color: #fff;
+  padding: 8px 12px;
+  border-radius: 8px 8px 0 0;
+  display: flex; justify-content: space-between; align-items: center;
+  font-size: 12px; font-weight: 700;
+}
+.eq-panel-body { padding: 10px; }
+#eq-input {
+  width: 100%; border: 1px solid var(--border-light);
+  border-radius: var(--radius);
+  padding: 6px 8px;
+  font-family: 'Courier New', monospace; font-size: 12px;
+  resize: vertical; min-height: 52px;
+  outline: none;
+}
+#eq-input:focus { border-color: var(--accent); }
+#eq-preview {
+  margin-top: 6px; padding: 6px 8px;
+  border: 1px solid var(--border-light); border-radius: var(--radius);
+  min-height: 36px; background: #f8f9ff;
+  font-size: 13px;
+}
+.eq-panel-btns { display: flex; gap: 6px; margin-top: 8px; }
+.eq-copy-btn {
+  flex: 1; padding: 5px;
+  background: var(--accent); color: #fff;
+  border: none; border-radius: var(--radius);
+  cursor: pointer; font-family: inherit; font-size: 11px;
+}
+.eq-copy-btn:hover { background: var(--ui-btn-hover); }
+.eq-ins-btn {
+  flex: 1; padding: 5px;
+  background: var(--success); color: #fff;
+  border: none; border-radius: var(--radius);
+  cursor: pointer; font-family: inherit; font-size: 11px;
+}
+
+/* shortcuts */
+.eq-shortcuts { margin-top: 8px; }
+.eq-shortcuts span {
+  display: inline-block; margin: 2px;
+  background: var(--surface2); border: 1px solid var(--border-light);
+  border-radius: 3px; padding: 2px 6px;
+  font-size: 10px; cursor: pointer; font-family: 'Courier New', monospace;
+}
+.eq-shortcuts span:hover { background: var(--accent); color: #fff; border-color: var(--accent); }
+
+/* ===== NOTE AREA ===== */
+.note-area {
+  margin: 10px 0 4px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 6px 10px;
+}
+.note-area label { font-weight: 700; font-size: 11px; text-transform: uppercase; color: var(--ink-light); }
+#global-note {
+  width: 100%; border: none; outline: none; background: transparent;
+  font-family: inherit; font-size: 11px; resize: vertical; min-height: 34px;
+}
+
+/* ===== FOOTER SIGNATORIES ===== */
+.footer-sigs {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: 16px;
+  margin-top: 28px;
+  border-top: 2px solid var(--accent);
+  padding-top: 10px;
+}
+.sig-col { text-align: center; }
+.sig-line {
+  border-top: 1px solid var(--ink);
+  margin: 38px 10px 4px;
+}
+.sig-label {
+  font-size: 10px; font-weight: 700;
+  text-transform: uppercase; color: var(--ink-light);
+  letter-spacing: 0.3px;
+}
+.sig-sublabel { font-size: 9px; color: var(--border); }
+
+/* ===== TOTAL MARKS ROW ===== */
+.total-row td {
+  background: var(--surface2) !important;
+  font-weight: 700;
+  border-top: 2px solid var(--accent) !important;
+}
+
+/* ===== SCHEME MODE ===== */
+body.scheme-mode .col-scheme { display: table-cell !important; }
+body.scheme-mode #qtable th.col-scheme { display: table-cell !important; }
+body.scheme-mode #paper { border-top: 6px solid var(--success); }
+
+/* ===== PRINT STYLES ===== */
+@media print {
+  body { background: #fff; font-size: 11px; }
+  #toolbar, #add-controls, #eq-panel, .row-action, .img-upload-btn,
+  .edit-btn, .logo-upload-hint, .no-print { display: none !important; }
+  #paper-wrap { margin-top: 0; padding: 0; }
+  #paper {
+    box-shadow: none; width: 100%; padding: 10mm 12mm 14mm;
+    min-height: 0;
+  }
+  #qtable td, #qtable th { border: 1px solid #888 !important; }
+  .editable-cell { background: transparent !important; }
+  .college-name-display, .dept-name { color: #000 !important; }
+  #qtable th { background: #222 !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  #qtable tr.main-q-row > td { background: #eee !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  #qtable tr.or-divider-row > td { background: #fff8dc !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  textarea { overflow: hidden; }
+
+  /* FIX 2a: Hide raw textarea content, show rendered math preview instead */
+  textarea.question-cell { display: none !important; }
+  .math-preview { display: block !important; min-height: 0; background: transparent !important; padding: 0 !important; margin: 0 !important; }
+}
+</style>
+</head>
+<body>
+
+<!-- ===== TOOLBAR ===== -->
+<div id="toolbar">
+  <h1>📄 Exam Paper Generator</h1>
+  <button class="tb-btn active" id="btn-qp" onclick="setMode('qp')">Question Paper</button>
+  <button class="tb-btn" id="btn-scheme" onclick="setMode('scheme')">Scheme of Evaluation</button>
+  <div class="tb-sep"></div>
+  <button class="tb-btn" onclick="toggleEqPanel()">∑ Equation Editor</button>
+  <button class="tb-btn" onclick="addMainQuestion()">+ Main Question</button>
+  <button class="tb-btn" onclick="addOrDivider()">Add OR</button>
+  <div class="tb-sep"></div>
+  <button class="tb-btn" onclick="recalcTotals()">↺ Recalc Totals</button>
+  <button class="tb-btn danger" onclick="preparePrint()">🖨 Print / Save PDF</button>
+</div>
+
+<!-- ===== PAPER ===== -->
+<div id="paper-wrap">
+<div id="paper">
+
+  <!-- HEADER -->
+  <div class="paper-header">
+    <div class="logo-area">
+      <div class="logo-placeholder" id="logo-box" onclick="document.getElementById('logo-upload').click()" title="Click to upload logo">
+        <span id="logo-text">Click<br>Upload<br>Logo</span>
+      </div>
+      <input type="file" id="logo-upload" accept="image/*" style="display:none" onchange="uploadLogo(event)">
+      <div class="logo-upload-hint no-print">Click logo to upload</div>
+    </div>
+
+    <div class="header-center">
+      <input class="college-name-display" type="text" id="college-name" value="JAIN COLLEGE OF ENGINEERING, BELAGAVI" placeholder="Enter College Name">
+      <input class="dept-name" type="text" id="dept-name" value="Department of Electronics & Communication Engineering" placeholder="Department Name">
+
+      <div class="meta-grid">
+        <div class="meta-item">
+          <span class="meta-label">Academic Year:</span>
+          <input class="meta-val" type="text" id="acad-year" value="2024-25">
+        </div>
+        <div class="meta-item">
+          <span class="meta-label">Exam Type:</span>
+          <select class="meta-val" id="exam-type">
+            <option>CIE-1</option><option>CIE-2</option><option>CIE-3</option>
+            <option>SEE (End Sem)</option><option>Lab Exam</option>
+          </select>
+        </div>
+        <div class="meta-item">
+          <span class="meta-label">Semester:</span>
+          <select class="meta-val" id="semester">
+            <option>I</option><option>II</option><option>III</option><option>IV</option>
+            <option selected>V</option><option>VI</option><option>VII</option><option>VIII</option>
+          </select>
+        </div>
+        <div class="meta-item">
+          <span class="meta-label">Division:</span>
+          <input class="meta-val" type="text" id="division" value="A & B">
+        </div>
+        <div class="meta-item">
+          <span class="meta-label">Date:</span>
+          <input class="meta-val" type="date" id="exam-date">
+        </div>
+        <div class="meta-item">
+          <span class="meta-label">Time:</span>
+          <input class="meta-val" type="text" id="exam-time" value="10:00 AM – 11:00 AM">
+        </div>
+        <div class="meta-item">
+          <span class="meta-label">Max Marks:</span>
+          <input class="meta-val" type="number" id="max-marks" value="50" style="width:50px">
+        </div>
+        <div class="meta-item" style="grid-column:2/4">
+          <span class="meta-label">USN:</span>
+          <input class="meta-val" type="text" id="usn" placeholder="_ _ _ _ _ _ _ _ _ _ _" style="letter-spacing:2px;font-weight:700">
+        </div>
+      </div>
+
+      <!-- Subject Row -->
+      <div class="subject-row" style="margin-top:8px">
+        <span class="subject-label">Subject:</span>
+        <span id="subject-display" onclick="toggleSubjectEdit()">Digital Signal Processing (21EC51)</span>
+        <input type="text" id="subject-input" value="Digital Signal Processing (21EC51)" onblur="toggleSubjectEdit(true)">
+        <button class="edit-btn no-print" onclick="toggleSubjectEdit()">✏ Edit</button>
+      </div>
+    </div>
+  </div><!-- /paper-header -->
+
+  <!-- INSTRUCTIONS -->
+  <div class="instructions-box">
+    <label>Instructions to Students</label>
+    <textarea id="instructions-text" rows="2">1. Answer any FIVE full questions choosing ONE full question from each module. 2. Missing data if any may be suitably assumed. 3. Draw neat diagrams wherever necessary. 4. Use of scientific calculators is permitted.</textarea>
+  </div>
+
+  <!-- QUESTION TABLE -->
+  <div class="table-wrap">
+  <table id="qtable">
+    <thead>
+      <tr>
+        <th class="col-qno">Q.No.</th>
+        <th class="col-question">Question</th>
+        <th class="col-scheme" style="display:none">Model Answer / Scheme</th>
+        <th class="col-marks">Marks</th>
+        <th class="col-bloom">Bloom's<br>Level</th>
+        <th class="col-copo">CO-PO<br>Mapping</th>
+        <th class="col-pi">PI</th>
+        <th class="col-actions no-print">Actions</th>
+      </tr>
+    </thead>
+    <tbody id="qtable-body">
+      <!-- Rows inserted by JS -->
+    </tbody>
+    <tfoot>
+      <tr class="total-row">
+        <td colspan="2" style="text-align:right;font-size:11px;font-weight:700;">Total Marks:</td>
+        <td class="col-scheme" style="display:none"></td>
+        <td id="total-marks-cell" style="text-align:center;font-weight:700;font-size:13px;">0</td>
+        <td colspan="4"></td>
+      </tr>
+    </tfoot>
+  </table>
+  </div>
+
+  <!-- ADD CONTROLS -->
+  <div id="add-controls" class="no-print">
+    <button class="add-btn" onclick="addMainQuestion()">+ Add Main Question</button>
+    <button class="add-btn secondary" onclick="addOrDivider()">Add OR Divider</button>
+    <button class="add-btn secondary" onclick="recalcTotals()">↺ Recalculate Totals</button>
+  </div>
+
+  <!-- NOTE -->
+  <div class="note-area">
+    <label>Note: </label>
+    <textarea id="global-note" rows="2" placeholder="Add global exam note here (e.g., Note: Question 1 is compulsory...)"></textarea>
+  </div>
+
+  <!-- FOOTER SIGNATORIES -->
+  <div class="footer-sigs">
+    <div class="sig-col">
+      <div class="sig-line"></div>
+      <div class="sig-label">Course Coordinator</div>
+      <div class="sig-sublabel">Signature &amp; Date</div>
+    </div>
+    <div class="sig-col">
+      <div class="sig-line"></div>
+      <div class="sig-label">Scrutiny &amp; Moderation Member</div>
+      <div class="sig-sublabel">Signature &amp; Date</div>
+    </div>
+    <div class="sig-col">
+      <div class="sig-line"></div>
+      <div class="sig-label">Head of Department (HOD)</div>
+      <div class="sig-sublabel">Approval Signature &amp; Date</div>
+    </div>
+  </div>
+
+</div><!-- /paper -->
+</div><!-- /paper-wrap -->
+
+<!-- ===== EQUATION EDITOR PANEL ===== -->
+<div id="eq-panel">
+  <div class="eq-panel-header">
+    <span>∑ Equation Editor (LaTeX)</span>
+    <button style="background:none;border:none;color:#fff;cursor:pointer;font-size:16px;line-height:1" onclick="toggleEqPanel()">×</button>
+  </div>
+  <div class="eq-panel-body">
+    <textarea id="eq-input" placeholder="Enter LaTeX, e.g. \frac{d}{dx}\left(x^2\right) = 2x" oninput="previewEquation()"></textarea>
+    <div id="eq-preview"><em style="color:#aaa;font-size:11px">Preview will appear here...</em></div>
+    <div class="eq-shortcuts">
+      <strong style="font-size:10px;display:block;margin-bottom:4px">Quick Insert:</strong>
+      <span onclick="insertEqShortcut('\\frac{a}{b}')">\frac</span>
+      <span onclick="insertEqShortcut('\\sqrt{x}')">\sqrt</span>
+      <span onclick="insertEqShortcut('\\sum_{i=0}^{n}')">\sum</span>
+      <span onclick="insertEqShortcut('\\int_{a}^{b}')">\int</span>
+      <span onclick="insertEqShortcut('\\alpha')">\alpha</span>
+      <span onclick="insertEqShortcut('\\beta')">\beta</span>
+      <span onclick="insertEqShortcut('\\theta')">\theta</span>
+      <span onclick="insertEqShortcut('\\omega')">\omega</span>
+      <span onclick="insertEqShortcut('\\pi')">\pi</span>
+      <span onclick="insertEqShortcut('x^{2}'">x²</span>
+      <span onclick="insertEqShortcut('x_{n}'">x_n</span>
+      <span onclick="insertEqShortcut('\\vec{A}')">\vec</span>
+      <span onclick="insertEqShortcut('\\lim_{x \\to \\infty}')">\lim</span>
+      <span onclick="insertEqShortcut('\\begin{matrix}a & b \\\\ c & d\\end{matrix}'">matrix</span>
+    </div>
+    <div class="eq-panel-btns">
+      <button class="eq-copy-btn" onclick="copyEquation()">📋 Copy LaTeX</button>
+      <button class="eq-ins-btn" onclick="insertEquationToFocused()">✔ Insert to Question</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ===== STATE =====
+let questionCounter = 0;
+let focusedQuestionCell = null;
+const bloomLevels = ['L1 – Remember','L2 – Understand','L3 – Apply','L4 – Analyze','L5 – Evaluate','L6 – Create'];
+const coOptions = ['CO1','CO2','CO3','CO4','CO5','CO6'];
+const poOptions = ['PO1','PO2','PO3','PO4','PO5','PO6','PO7','PO8','PO9','PO10','PO11','PO12'];
+
+// ===== MODE TOGGLE =====
+function setMode(mode) {
+  if (mode === 'scheme') {
+    document.body.classList.add('scheme-mode');
+    document.querySelectorAll('.col-scheme').forEach(el => el.style.display = 'table-cell');
+    document.getElementById('btn-scheme').classList.add('active');
+    document.getElementById('btn-qp').classList.remove('active');
+  } else {
+    document.body.classList.remove('scheme-mode');
+    document.querySelectorAll('.col-scheme').forEach(el => { if(!el.classList.contains('always-show')) el.style.display = 'none'; });
+    document.getElementById('btn-qp').classList.add('active');
+    document.getElementById('btn-scheme').classList.remove('active');
+  }
+}
+
+// ===== SUBJECT EDIT =====
+let subjectEditing = false;
+function toggleSubjectEdit(forceClose) {
+  const disp = document.getElementById('subject-display');
+  const inp = document.getElementById('subject-input');
+  if (forceClose || subjectEditing) {
+    disp.textContent = inp.value || 'Click to edit subject';
+    disp.style.display = 'inline';
+    inp.style.display = 'none';
+    subjectEditing = false;
+  } else {
+    inp.value = disp.textContent;
+    disp.style.display = 'none';
+    inp.style.display = 'inline';
+    inp.focus();
+    subjectEditing = true;
+  }
+}
+
+// ===== LOGO UPLOAD =====
+function uploadLogo(event) {
+  const file = event.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = e => {
+    const box = document.getElementById('logo-box');
+    box.innerHTML = `<img src="${e.target.result}" alt="Logo">`;
+  };
+  reader.readAsDataURL(file);
+}
+
+// ===== BUILD BLOOM SELECT =====
+function makeBloomSelect(val) {
+  let opts = bloomLevels.map(b => `<option ${b===val?'selected':''}>${b}</option>`).join('');
+  return `<select class="editable-cell">${opts}</select>`;
+}
+
+// ===== BUILD CO-PO INPUT =====
+function makeCOPOInput(val) {
+  return `<input type="text" class="editable-cell" value="${val||'CO1/PO1'}" style="text-align:center;width:100%" placeholder="CO1/PO1">`;
+}
+
+// ===== BUILD PI INPUT =====
+function makePIInput(val) {
+  return `<input type="text" class="editable-cell" value="${val||'1.2.1'}" style="text-align:center;width:100%" placeholder="1.2.1">`;
+}
+
+// ===== ADD MAIN QUESTION =====
+function addMainQuestion() {
+  questionCounter++;
+  const qNum = questionCounter;
+  const tbody = document.getElementById('qtable-body');
+  const rowId = `q-main-${qNum}`;
+
+  const tr = document.createElement('tr');
+  tr.className = 'main-q-row';
+  tr.id = rowId;
+  tr.dataset.qnum = qNum;
+  tr.dataset.type = 'main';
+  tr.innerHTML = `
+    <td class="col-qno"><strong>Q.${qNum}</strong></td>
+    <td class="col-question">
+      <textarea class="editable-cell question-cell" rows="2" placeholder="Enter main question or leave blank if using sub-questions..." data-qid="${qNum}" oninput="autoResize(this);trackFocus(this)"></textarea>
+      <div class="math-preview" id="mp-main-${qNum}"></div>
+    </td>
+    <td class="col-scheme" style="display:none">
+      <textarea class="editable-cell" rows="2" placeholder="Model answer / scheme..." style="background:#f1faf1"></textarea>
+    </td>
+    <td class="col-marks"><input type="number" class="editable-cell marks-input" min="0" value="0" style="text-align:center;width:36px" onchange="recalcTotals()"></td>
+    <td class="col-bloom">${makeBloomSelect('L1 – Remember')}</td>
+    <td class="col-copo">${makeCOPOInput('')}</td>
+    <td class="col-pi">${makePIInput('')}</td>
+    <td class="col-actions no-print">
+      <button class="row-action" onclick="addSubQuestion(${qNum})">+Sub</button>
+      <button class="row-action del" onclick="deleteRow('${rowId}',${qNum})">✕</button>
+    </td>
+  `;
+  tbody.appendChild(tr);
+  autoResizeAll();
+}
+
+// ===== ADD SUB-QUESTION =====
+function addSubQuestion(qNum) {
+  const tbody = document.getElementById('qtable-body');
+  // Find existing sub-questions for this qNum
+  const subs = tbody.querySelectorAll(`tr[data-parent="${qNum}"]`);
+  const letters = ['a','b','c','d'];
+  if (subs.length >= 4) { alert('Maximum 4 sub-questions per main question.'); return; }
+  const letter = letters[subs.length];
+  const subId = `q-sub-${qNum}-${letter}`;
+
+  const tr = document.createElement('tr');
+  tr.className = 'sub-q-row';
+  tr.id = subId;
+  tr.dataset.qnum = qNum;
+  tr.dataset.sublet = letter;
+  tr.dataset.parent = qNum;
+  tr.dataset.type = 'sub';
+
+  tr.innerHTML = `
+    <td class="col-qno" style="padding-left:8px">${qNum}<em>${letter}</em></td>
+    <td class="col-question">
+      <textarea class="editable-cell question-cell" rows="2" placeholder="Sub-question ${qNum}${letter}..." oninput="autoResize(this);trackFocus(this)"></textarea>
+      <div class="math-preview" id="mp-sub-${qNum}-${letter}"></div>
+    </td>
+    <td class="col-scheme" style="display:none">
+      <textarea class="editable-cell" rows="2" placeholder="Scheme / key steps..." style="background:#f1faf1"></textarea>
+    </td>
+    <td class="col-marks"><input type="number" class="editable-cell marks-input" min="0" value="5" style="text-align:center;width:36px" onchange="recalcTotals()"></td>
+    <td class="col-bloom">${makeBloomSelect('L2 – Understand')}</td>
+    <td class="col-copo">${makeCOPOInput('')}</td>
+    <td class="col-pi">${makePIInput('')}</td>
+    <td class="col-actions no-print">
+      <button class="row-action del" onclick="deleteRow('${subId}',null)">✕</button>
+    </td>
+  `;
+
+  // Insert after the main row or after last sub of this group
+  const mainRow = document.getElementById(`q-main-${qNum}`);
+  let insertAfter = mainRow;
+  tbody.querySelectorAll(`tr[data-parent="${qNum}"]`).forEach(r => { insertAfter = r; });
+  // Insert after dividers too if present immediately after
+  if (insertAfter.nextSibling) {
+    tbody.insertBefore(tr, insertAfter.nextSibling);
+  } else {
+    tbody.appendChild(tr);
+  }
+
+  recalcTotals();
+}
+
+// ===== ADD OR DIVIDER =====
+function addOrDivider() {
+  const tbody = document.getElementById('qtable-body');
+  const tr = document.createElement('tr');
+  tr.className = 'or-divider-row';
+  const idStr = `or-${Date.now()}`;
+  tr.id = idStr;
+  tr.innerHTML = `
+    <td colspan="8">— OR —
+      <button class="row-action del no-print" style="margin-left:8px" onclick="deleteRow('${idStr}',null)">Remove OR</button>
+    </td>
+  `;
+  tbody.appendChild(tr);
+}
+
+// ===== DELETE ROW =====
+function deleteRow(rowId, qNum) {
+  const row = document.getElementById(rowId);
+  if (!row) return;
+  if (qNum) {
+    // remove main + all subs
+    document.querySelectorAll(`tr[data-parent="${qNum}"]`).forEach(r => r.remove());
+  }
+  row.remove();
+  recalcTotals();
+}
+
+// ===== RECALC TOTALS =====
+function recalcTotals() {
+  let total = 0;
+  document.querySelectorAll('.marks-input').forEach(inp => {
+    total += parseInt(inp.value) || 0;
+  });
+  document.getElementById('total-marks-cell').textContent = total;
+}
+
+// ===== AUTO RESIZE TEXTAREA =====
+function autoResize(el) {
+  el.style.height = 'auto';
+  el.style.height = el.scrollHeight + 'px';
+  // Trigger MathJax on the preview div
+  const cellId = el.dataset.qid;
+  renderMathPreview(el);
+}
+
+function autoResizeAll() {
+  document.querySelectorAll('.editable-cell').forEach(el => {
+    if (el.tagName === 'TEXTAREA') { el.style.height = 'auto'; el.style.height = el.scrollHeight + 'px'; }
+  });
+}
+
+// ===== MATH PREVIEW IN CELL =====
+function renderMathPreview(textarea) {
+  const text = textarea.value;
+  // Find nearest preview div
+  const preview = textarea.parentElement.querySelector('.math-preview');
+  if (!preview) return;
+  if (!text.includes('$') && !text.includes('\\')) {
+    // FIX 2c: No LaTeX — store plain text so it still shows when textarea is hidden in print
+    preview.textContent = text;
+    return;
+  }
+  preview.innerHTML = text;
+  if (window.MathJax) {
+    MathJax.typesetPromise([preview]).catch(e => console.log(e));
+  }
+}
+
+// ===== TRACK FOCUSED QUESTION CELL =====
+function trackFocus(el) {
+  focusedQuestionCell = el;
+}
+
+// ===== EQUATION EDITOR =====
+let eqPanelOpen = false;
+function toggleEqPanel() {
+  eqPanelOpen = !eqPanelOpen;
+  document.getElementById('eq-panel').classList.toggle('open', eqPanelOpen);
+}
+
+let eqPreviewTimer = null;
+function previewEquation() {
+  clearTimeout(eqPreviewTimer);
+  eqPreviewTimer = setTimeout(() => {
+    const val = document.getElementById('eq-input').value;
+    const preview = document.getElementById('eq-preview');
+    if (!val.trim()) { preview.innerHTML = '<em style="color:#aaa;font-size:11px">Preview will appear here...</em>'; return; }
+    preview.innerHTML = `$$${val}$$`;
+    if (window.MathJax) MathJax.typesetPromise([preview]).catch(e=>{});
+  }, 400);
+}
+
+function insertEqShortcut(snippet) {
+  const inp = document.getElementById('eq-input');
+  const start = inp.selectionStart;
+  const val = inp.value;
+  inp.value = val.slice(0, start) + snippet + val.slice(inp.selectionEnd);
+  inp.selectionStart = inp.selectionEnd = start + snippet.length;
+  inp.focus();
+  previewEquation();
+}
+
+function copyEquation() {
+  const val = document.getElementById('eq-input').value;
+  navigator.clipboard.writeText(`$${val}$`).then(() => alert('Copied: $' + val + '$'));
+}
+
+function insertEquationToFocused() {
+  const val = document.getElementById('eq-input').value;
+  if (!val.trim()) { alert('Enter a LaTeX expression first.'); return; }
+  if (!focusedQuestionCell) { alert('Click inside a question field first, then insert.'); return; }
+  const latex = ` $${val}$ `;
+  const start = focusedQuestionCell.selectionStart || focusedQuestionCell.value.length;
+  const cur = focusedQuestionCell.value;
+  focusedQuestionCell.value = cur.slice(0, start) + latex + cur.slice(start);
+  focusedQuestionCell.focus();
+  autoResize(focusedQuestionCell);
+  renderMathPreview(focusedQuestionCell);
+}
+
+// ===== INIT: Add 2 sample questions =====
+window.addEventListener('DOMContentLoaded', () => {
+  // Sample data
+  addMainQuestion(); // Q1
+  setTimeout(() => {
+    addSubQuestion(1);
+    addSubQuestion(1);
+    addOrDivider();
+    addMainQuestion(); // Q2
+    addSubQuestion(2);
+    addSubQuestion(2);
+
+    // Fill in sample content
+    const cells = document.querySelectorAll('.question-cell');
+    const samples = [
+      '',
+      'Define Discrete Time Fourier Transform (DTFT). Derive the expression for DTFT of a finite-duration sequence and state its properties. $X(e^{j\\omega}) = \\sum_{n=-\\infty}^{\\infty} x[n]e^{-j\\omega n}$',
+      'Compute the DFT of the sequence $x[n] = \\{1, 2, 3, 4\\}$ using the definition. Verify your result using the DFT properties.',
+      '',
+      'Explain the Radix-2 Decimation-in-Time (DIT) FFT algorithm. Draw the signal flow graph for $N=8$. Compute the number of complex multiplications and additions.',
+      'Given $H(z) = \\frac{1 + 0.5z^{-1}}{1 - 0.75z^{-1} + 0.125z^{-2}}$, find the impulse response $h[n]$ using partial fraction expansion.'
+    ];
+    cells.forEach((c, i) => { if (samples[i]) { c.value = samples[i]; autoResize(c); renderMathPreview(c); } });
+    // Populate preview for any cell not covered by samples (ensures plain-text cells show in print)
+    cells.forEach(c => { if (!c.value.trim()) return; renderMathPreview(c); });
+
+    // Sample marks
+    const marksInputs = document.querySelectorAll('.marks-input');
+    const ms = [0, 10, 10, 0, 10, 10];
+    marksInputs.forEach((m, i) => { if (ms[i] !== undefined) m.value = ms[i]; });
+
+    recalcTotals();
+
+    // Sample bloom / copo
+    document.querySelectorAll('select.editable-cell')[0].value = 'L1 – Remember'; // placeholder, uses index
+    if (window.MathJax) MathJax.typesetPromise([document.getElementById('qtable')]).catch(()=>{});
+  }, 300);
+
+  // Set today's date
+  const d = new Date();
+  document.getElementById('exam-date').value = d.toISOString().split('T')[0];
+});
+
+// ===== PREPARE PRINT: Fix 1 (hide empty main-q-rows) + refresh all previews =====
+function preparePrint() {
+  // Refresh all question-cell previews so plain-text ones are populated
+  document.querySelectorAll('textarea.question-cell').forEach(ta => renderMathPreview(ta));
+
+  // FIX 1: Hide main-q-row if its question textarea is empty
+  document.querySelectorAll('tr.main-q-row').forEach(row => {
+    const ta = row.querySelector('textarea.question-cell');
+    if (ta && ta.value.trim() === '') {
+      row.classList.add('no-print');
+      row.dataset.hiddenByPrint = '1';
+    }
+  });
+
+  // Allow MathJax a moment to finish typesetting, then print
+  const doprint = () => { window.print(); };
+  if (window.MathJax && MathJax.typesetPromise) {
+    MathJax.typesetPromise().then(doprint).catch(doprint);
+  } else {
+    doprint();
+  }
+}
+
+// Restore hidden rows after print dialog closes
+window.addEventListener('afterprint', () => {
+  document.querySelectorAll('tr.main-q-row[data-hidden-by-print="1"]').forEach(row => {
+    row.classList.remove('no-print');
+    delete row.dataset.hiddenByPrint;
+  });
+});
+
+// Global delegation for question cell focus tracking
+document.addEventListener('focusin', e => {
+  if (e.target.classList.contains('question-cell')) {
+    focusedQuestionCell = e.target;
+  }
+});
+</script>
+</body>
+</html>
