@@ -1,0 +1,2115 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Exam Question Paper Generator</title>
+
+<!-- =====================================================================
+     MATHJAX — Extended LaTeX support for Maths, Physics, Chemistry,
+     Computer Science & Electronics (Req. 3)
+     • physics    : \qty, \vb, \pdv, \dv, \grad, \curl, \div, \laplacian etc.
+     • mhchem     : \ce{H2O}, \ce{->}, \ce{<=>} etc.
+     • boldsymbol : bold vectors / tensors
+     • cancel     : \cancel, \bcancel
+     • color      : \color{red}{...}
+     • extpfeil   : extra extensible arrows
+     • textcomp / gensymb: degree °, ohm Ω, etc.  (via unicode-math fallback)
+     • AMSmath full : \align, \cases, \pmatrix etc.
+     ===================================================================== -->
+<script>
+MathJax = {
+  tex: {
+    inlineMath:   [['$','$'], ['\\(','\\)']],
+    displayMath:  [['$$','$$'], ['\\[','\\]']],
+    tags: 'ams',
+    packages: {'[+]': ['physics','mhchem','cancel','color','boldsymbol','extpfeil']},
+    macros: {
+      /* Electronics / EE convenience macros */
+      ohm:    '{\\,\\Omega}',
+      kohm:   '{\\,\\text{k}\\Omega}',
+      Mohm:   '{\\,\\text{M}\\Omega}',
+      volt:   '{\\,\\text{V}}',
+      amp:    '{\\,\\text{A}}',
+      watt:   '{\\,\\text{W}}',
+      farad:  '{\\,\\text{F}}',
+      henry:  '{\\,\\text{H}}',
+      Hz:     '{\\,\\text{Hz}}',
+      /* CS / algorithm macros */
+      BigO:   ['{\\mathcal{O}(#1)}', 1],
+      Prob:   ['{\\Pr\\!\\left[#1\\right]}', 1],
+      /* Physics */
+      degC:   '{\\,^\\circ\\text{C}}',
+      /* Chemistry helper */
+      bond:   '{\\text{---}}'
+    }
+  },
+  loader: {
+    load: ['[tex]/physics','[tex]/mhchem','[tex]/cancel',
+           '[tex]/color','[tex]/boldsymbol','[tex]/extpfeil']
+  },
+  options: { skipHtmlTags: ['script','noscript','style','pre'] }
+};
+</script>
+<script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+
+<style>
+/* ===== FONTS ===== */
+@import url('https://fonts.googleapis.com/css2?family=Libre+Baskerville:ital,wght@0,400;0,700;1,400&family=Source+Sans+3:wght@300;400;500;600;700&display=swap');
+
+/* ===== CSS VARIABLES ===== */
+:root {
+  --ink: #1a1a2e;
+  --ink-light: #3d3d5c;
+  --accent: #1a3a6b;
+  --accent2: #c8102e;
+  --gold: #b8860b;
+  --border: #8899aa;
+  --border-light: #c5d0db;
+  --bg: #f4f1ec;
+  --surface: #fdfbf8;
+  --surface2: #eef0f5;
+  --or-bg: #fff3cd;
+  --or-border: #ffc107;
+  --module-bg: #e8edf6;
+  --scheme-col: #e8f5e9;
+  --ui-btn: #1a3a6b;
+  --ui-btn-hover: #0f2547;
+  --danger: #c8102e;
+  --success: #2e7d32;
+  --radius: 4px;
+}
+
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  font-family: 'Source Sans 3', sans-serif;
+  background: var(--bg);
+  color: var(--ink);
+  font-size: 14px;
+  line-height: 1.6;
+}
+
+/* ===== TOOLBAR ===== */
+#toolbar {
+  position: fixed; top: 0; left: 0; right: 0; z-index: 1000;
+  background: var(--accent);
+  color: #fff;
+  display: flex; align-items: center; gap: 6px;
+  padding: 7px 14px;
+  box-shadow: 0 2px 12px rgba(0,0,0,0.25);
+  flex-wrap: wrap;
+}
+#toolbar h1 {
+  font-family: 'Libre Baskerville', serif;
+  font-size: 13px; font-weight: 700;
+  letter-spacing: 0.5px; margin-right: 8px; flex: 1;
+}
+.tb-btn {
+  background: rgba(255,255,255,0.15);
+  border: 1px solid rgba(255,255,255,0.3);
+  color: #fff; padding: 5px 11px;
+  border-radius: var(--radius); cursor: pointer;
+  font-size: 12px; font-family: inherit; font-weight: 500;
+  transition: background 0.15s; white-space: nowrap;
+}
+.tb-btn:hover { background: rgba(255,255,255,0.28); }
+.tb-btn.active { background: #fff; color: var(--accent); font-weight: 700; }
+.tb-btn.danger { background: var(--accent2); border-color: var(--accent2); }
+.tb-sep { width: 1px; height: 24px; background: rgba(255,255,255,0.25); margin: 0 3px; }
+
+/* ===== MAIN PAPER ===== */
+#paper-wrap { margin-top: 54px; padding: 20px 16px 60px; display: flex; justify-content: center; }
+#paper {
+  background: var(--surface); width: 210mm; min-height: 297mm;
+  box-shadow: 0 4px 32px rgba(26,58,107,0.18);
+  padding: 14mm 14mm 18mm; position: relative;
+}
+
+/* ===== HEADER ===== */
+.paper-header {
+  display: flex; align-items: flex-start; gap: 12px;
+  border-bottom: 3px double var(--accent);
+  padding-bottom: 10px; margin-bottom: 8px;
+}
+.logo-area { width: 72px; min-width: 72px; display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.logo-placeholder {
+  width: 64px; height: 64px; border: 2px dashed var(--border);
+  border-radius: 50%; display: flex; align-items: center; justify-content: center;
+  color: var(--border); font-size: 9px; text-align: center; line-height: 1.2;
+  cursor: pointer; background: var(--surface2); overflow: hidden;
+}
+.logo-placeholder img { width: 100%; height: 100%; object-fit: cover; border-radius: 50%; }
+.logo-upload-hint { font-size: 9px; color: var(--border); text-align: center; }
+.header-center { flex: 1; text-align: center; }
+
+.college-name-display {
+  font-family: 'Libre Baskerville', serif;
+  font-size: 18px; font-weight: 700; color: var(--accent);
+  text-transform: uppercase; letter-spacing: 1px;
+  display: block; width: 100%; border: none; outline: none; text-align: center; background: transparent;
+}
+.dept-name {
+  font-size: 13px; font-weight: 600; color: var(--ink-light);
+  text-transform: uppercase; letter-spacing: 0.5px;
+  display: block; width: 100%; border: none; outline: none;
+  text-align: center; background: transparent; margin-top: 2px;
+}
+.meta-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 3px 10px; margin-top: 8px; font-size: 12px; }
+.meta-item { display: flex; align-items: center; gap: 4px; border-bottom: 1px solid var(--border-light); padding: 2px 0; }
+.meta-label { font-weight: 600; color: var(--ink-light); white-space: nowrap; }
+.meta-val {
+  flex: 1; border: none; outline: none; background: transparent;
+  font-family: inherit; font-size: 12px; color: var(--ink); text-align: left; width: 100%;
+}
+select.meta-val { cursor: pointer; appearance: none; -webkit-appearance: none; }
+
+.subject-row { margin-top: 8px; display: flex; align-items: center; gap: 6px; justify-content: center; font-size: 14px; }
+.subject-label { font-weight: 700; color: var(--ink-light); }
+#subject-display { font-weight: 700; font-size: 16px; color: var(--accent); cursor: pointer; border-bottom: 1px dashed var(--accent); }
+#subject-input {
+  border: none; border-bottom: 2px solid var(--accent); background: transparent;
+  font-family: inherit; font-size: 16px; font-weight: 700; color: var(--accent);
+  text-align: center; outline: none; width: 280px; display: none;
+}
+.edit-btn {
+  font-size: 10px; padding: 2px 7px;
+  background: var(--surface2); border: 1px solid var(--border-light);
+  border-radius: var(--radius); cursor: pointer; color: var(--ink-light); font-family: inherit; transition: all 0.15s;
+}
+.edit-btn:hover { background: var(--accent); color: #fff; border-color: var(--accent); }
+
+/* Instructions */
+.instructions-box {
+  margin: 8px 0; border: 1px solid var(--border-light);
+  border-left: 4px solid var(--accent); border-radius: var(--radius);
+  padding: 6px 10px; background: var(--surface2);
+}
+.instructions-box label { font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.5px; color: var(--accent); display: block; margin-bottom: 3px; }
+#instructions-text { width: 100%; border: none; outline: none; background: transparent; font-family: inherit; font-size: 12px; color: var(--ink); resize: vertical; min-height: 38px; line-height: 1.5; }
+
+/* ===== QUESTION TABLE ===== */
+.table-wrap { overflow-x: auto; margin: 8px 0; }
+#qtable { width: 100%; border-collapse: collapse; font-size: 12px; }
+#qtable th {
+  background: var(--accent); color: #fff; font-weight: 600;
+  padding: 6px 5px; text-align: center; border: 1px solid #2a5298;
+  font-size: 11px; text-transform: uppercase; letter-spacing: 0.3px;
+}
+#qtable td { border: 1px solid var(--border-light); padding: 8px; vertical-align: top; }
+
+/* Row backgrounds */
+#qtable tr.main-q-row > td { background: #f0f4fa; }
+#qtable tr.sub-q-row > td  { background: var(--surface); }
+#qtable tr.or-divider-row > td {
+  background: var(--or-bg); border: 1px solid var(--or-border);
+  text-align: center; font-weight: 700; font-size: 12px; color: #856404; letter-spacing: 2px; padding: 4px;
+}
+/* Module header */
+#qtable tr.module-header-row > td {
+  background: var(--module-bg); border: 1px solid var(--accent);
+  border-left: 4px solid var(--accent); padding: 6px 10px;
+  -webkit-print-color-adjust: exact; print-color-adjust: exact;
+  text-align: center; position: relative;
+}
+.module-name-input {
+  border: none; outline: none; background: transparent;
+  font-family: 'Libre Baskerville', serif; font-size: 13px; font-weight: 700;
+  color: var(--accent); text-transform: uppercase; letter-spacing: 0.8px;
+  width: calc(100% - 100px); cursor: text;
+  text-align: center; display: inline-block;
+}
+.module-name-input:focus { border-bottom: 1px dashed var(--accent); }
+
+/* Q.No. rowspan cell */
+.col-qno-span {
+  text-align: center; font-weight: 700; font-size: 13px;
+  vertical-align: middle !important;
+  background: #dce5f3 !important; border-right: 2px solid var(--accent) !important;
+  -webkit-print-color-adjust: exact; print-color-adjust: exact;
+  min-width: 36px;
+}
+
+/* Sub-question label cell (a, b, c …) */
+.col-subno {
+  width: 28px; min-width: 28px; max-width: 28px;
+  text-align: center; font-weight: 700;
+  font-size: 12px; color: var(--accent);
+  vertical-align: top; white-space: nowrap;
+  padding: 8px 2px !important;
+}
+/* Blank sub-no on main rows — always keeps its column slot */
+.col-subno-blank {
+  width: 28px; min-width: 28px; max-width: 28px;
+  background: inherit;
+  padding: 0 !important;
+}
+
+.col-qno     { width: 38px; min-width: 38px; text-align: center; font-weight: 700; vertical-align: middle !important; }
+.col-question { /* flexible */ }
+.col-marks   { width: 32px; min-width: 32px; max-width: 32px; text-align: center; }
+#total-marks-cell { width: 32px; min-width: 32px; max-width: 32px; }
+.col-bloom   { width: 50px; text-align: center; }
+.col-copo    { width: 58px; text-align: center; }
+.col-pi      { width: 46px; text-align: center; }
+.col-actions { width: 76px; text-align: center; }
+.col-scheme  { display: none; background: var(--scheme-col) !important; min-width: 450px; width: 450px; }
+body.scheme-mode .col-scheme { display: table-cell !important; }
+body.scheme-mode #qtable th.col-scheme { display: table-cell !important; }
+body.scheme-mode #paper { border-top: 6px solid var(--success); }
+
+/* Editable cells */
+.editable-cell {
+  min-height: 22px; width: 100%; border: none; outline: none;
+  background: transparent; font-family: inherit; font-size: 12px;
+  resize: none; overflow: hidden; line-height: 1.6;
+}
+.editable-cell:focus { background: #fffbe6; border-radius: 2px; }
+select.editable-cell { cursor: pointer; appearance: none; -webkit-appearance: none; }
+
+/* Math preview */
+.math-preview {
+  margin-top: 4px; padding: 2px 4px; background: #f8f9ff;
+  border-radius: 2px; min-height: 0; display: none; font-size: 12px; line-height: 1.6;
+}
+.math-preview.has-latex { display: block; }
+
+/* ===== QUESTION IMAGE AREA ===== */
+.q-image-wrap {
+  margin-top: 6px; position: relative; display: inline-block;
+  resize: both; overflow: auto;          /* ← resize handle lives on the wrapper */
+  width: 200px; min-width: 60px;        /* initial default + floor */
+  border: 1px dashed var(--border-light);
+  border-radius: 3px;
+}
+.q-image-wrap img {
+  display: block; width: 100%; height: 100%; /* fill the resizable wrapper */
+  object-fit: contain;
+  border-radius: 3px;
+}
+.q-image-remove {
+  position: absolute; top: 2px; right: 2px;
+  background: var(--danger); color: #fff;
+  border: none; border-radius: 50%;
+  width: 18px; height: 18px; font-size: 10px; line-height: 18px; text-align: center;
+  cursor: pointer; padding: 0; font-family: inherit; font-weight: 700;
+  opacity: 0.85;
+}
+.q-image-remove:hover { opacity: 1; }
+/* Upload btn inside question cell */
+.q-img-upload-btn {
+  display: inline-block; margin-top: 5px;
+  font-size: 10px; padding: 2px 8px;
+  background: var(--surface2); border: 1px dashed var(--border);
+  border-radius: var(--radius); cursor: pointer; color: var(--ink-light);
+  font-family: inherit; transition: all 0.15s;
+}
+.q-img-upload-btn:hover { background: var(--accent); color: #fff; border-color: var(--accent); }
+
+/* Row action buttons */
+.row-action {
+  font-size: 10px; padding: 2px 5px; border: 1px solid var(--border-light);
+  border-radius: var(--radius); cursor: pointer;
+  background: var(--surface); color: var(--ink-light);
+  font-family: inherit; margin: 1px; transition: all 0.15s;
+}
+.row-action:hover { background: var(--accent); color: #fff; border-color: var(--accent); }
+.row-action.del { color: var(--danger); border-color: #f0b8b8; }
+.row-action.del:hover { background: var(--danger); color: #fff; border-color: var(--danger); }
+
+/* ===== BOTTOM CONTROL BAR ===== */
+#add-controls { display: flex; gap: 8px; margin: 10px 0; flex-wrap: wrap; align-items: center; }
+.add-btn {
+  padding: 6px 14px; background: var(--ui-btn); color: #fff;
+  border: none; border-radius: var(--radius); cursor: pointer;
+  font-family: inherit; font-size: 12px; font-weight: 600; transition: background 0.15s;
+}
+.add-btn:hover { background: var(--ui-btn-hover); }
+.add-btn.secondary { background: var(--surface2); color: var(--accent); border: 1px solid var(--accent); }
+.add-btn.secondary:hover { background: var(--accent); color: #fff; }
+
+/* ===== FLOATING PANELS (Equation + Image Upload) ===== */
+.float-panel {
+  position: fixed; bottom: 16px; right: 16px; z-index: 999;
+  background: var(--surface); border: 1px solid var(--border-light);
+  border-radius: 8px; box-shadow: 0 4px 24px rgba(0,0,0,0.18);
+  width: 340px; display: none;
+}
+.float-panel.open { display: block; }
+.float-panel.right2 { right: 372px; } /* stack image panel to the left of eq panel */
+.float-panel-header {
+  background: var(--accent); color: #fff; padding: 8px 12px;
+  border-radius: 8px 8px 0 0;
+  display: flex; justify-content: space-between; align-items: center;
+  font-size: 12px; font-weight: 700;
+}
+.float-panel-body { padding: 12px; }
+
+/* Equation editor internals */
+#eq-input {
+  width: 100%; border: 1px solid var(--border-light); border-radius: var(--radius);
+  padding: 6px 8px; font-family: 'Courier New', monospace; font-size: 12px;
+  resize: vertical; min-height: 52px; outline: none;
+}
+#eq-input:focus { border-color: var(--accent); }
+#eq-preview { margin-top: 6px; padding: 6px 8px; border: 1px solid var(--border-light); border-radius: var(--radius); min-height: 36px; background: #f8f9ff; font-size: 13px; }
+.eq-panel-btns { display: flex; gap: 6px; margin-top: 8px; }
+.eq-copy-btn { flex: 1; padding: 5px; background: var(--accent); color: #fff; border: none; border-radius: var(--radius); cursor: pointer; font-family: inherit; font-size: 11px; }
+.eq-copy-btn:hover { background: var(--ui-btn-hover); }
+.eq-ins-btn  { flex: 1; padding: 5px; background: var(--success); color: #fff; border: none; border-radius: var(--radius); cursor: pointer; font-family: inherit; font-size: 11px; }
+
+/* Eq shortcut tags */
+.eq-tab { display: flex; gap: 4px; margin-bottom: 6px; flex-wrap: wrap; }
+.eq-tab button {
+  padding: 2px 8px; border: 1px solid var(--border-light);
+  border-radius: 12px; background: var(--surface2); cursor: pointer;
+  font-size: 10px; font-family: inherit; color: var(--ink-light);
+  transition: all 0.15s;
+}
+.eq-tab button.active, .eq-tab button:hover { background: var(--accent); color: #fff; border-color: var(--accent); }
+.eq-shortcuts-wrap { max-height: 120px; overflow-y: auto; }
+.eq-shortcuts { display: flex; flex-wrap: wrap; gap: 2px; }
+.eq-shortcuts span {
+  display: inline-block; background: var(--surface2); border: 1px solid var(--border-light);
+  border-radius: 3px; padding: 2px 6px; font-size: 10px; cursor: pointer; font-family: 'Courier New', monospace;
+}
+.eq-shortcuts span:hover { background: var(--accent); color: #fff; border-color: var(--accent); }
+
+/* Image upload panel internals */
+#img-drop-zone {
+  border: 2px dashed var(--border); border-radius: var(--radius);
+  padding: 20px; text-align: center; color: var(--ink-light);
+  font-size: 12px; cursor: pointer; transition: all 0.2s;
+  background: var(--surface2);
+}
+#img-drop-zone:hover, #img-drop-zone.drag-over { border-color: var(--accent); background: #e8edf6; color: var(--accent); }
+#img-drop-zone strong { display: block; font-size: 14px; margin-bottom: 4px; }
+#img-panel-preview { margin-top: 10px; display: none; }
+#img-panel-preview img { max-width: 100%; max-height: 120px; border-radius: 3px; border: 1px solid var(--border-light); display: block; margin: 0 auto; }
+#img-panel-info { font-size: 11px; color: var(--ink-light); text-align: center; margin-top: 4px; }
+#img-panel-btns { display: flex; gap: 6px; margin-top: 10px; }
+#img-panel-btns button { flex: 1; padding: 6px; border: none; border-radius: var(--radius); cursor: pointer; font-family: inherit; font-size: 11px; font-weight: 600; }
+#img-insert-btn { background: var(--success); color: #fff; }
+#img-cancel-btn { background: var(--surface2); color: var(--ink); border: 1px solid var(--border-light) !important; }
+.img-target-info { font-size: 11px; color: var(--accent); margin-bottom: 8px; padding: 4px 8px; background: #e8edf6; border-radius: var(--radius); }
+
+/* ===== NOTE AREA ===== */
+.note-area { margin: 10px 0 4px; border: 1px solid var(--border); border-radius: var(--radius); padding: 6px 10px; }
+.note-area label { font-weight: 700; font-size: 11px; text-transform: uppercase; color: var(--ink-light); }
+#global-note { width: 100%; border: none; outline: none; background: transparent; font-family: inherit; font-size: 12px; resize: vertical; min-height: 34px; }
+
+/* ===== FOOTER SIGNATORIES ===== */
+.footer-sigs { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 16px; margin-top: 28px; border-top: 2px solid var(--accent); padding-top: 10px; }
+.sig-col { text-align: center; }
+.sig-line { border-top: 1px solid var(--ink); margin: 38px 10px 4px; }
+.sig-label { font-size: 10px; font-weight: 700; text-transform: uppercase; color: var(--ink-light); letter-spacing: 0.3px; }
+.sig-sublabel { font-size: 9px; color: var(--border); }
+.sig-name-input {
+  display: block; width: 90%; margin: 4px auto 0;
+  border: none; border-bottom: 1px dashed var(--border-light);
+  outline: none; background: transparent; font-family: inherit;
+  font-size: 11px; text-align: center; color: var(--ink);
+  padding: 2px 4px;
+}
+.sig-name-input:focus { border-bottom: 1px solid var(--accent); background: #fffbe6; }
+.sig-name-input::placeholder { color: var(--border); font-style: italic; }
+
+/* ===== TOTAL MARKS ROW ===== */
+.total-row td { background: var(--surface2) !important; font-weight: 700; border-top: 2px solid var(--accent) !important; }
+
+/* ===== PRINT STYLES ===== */
+@media print {
+  body { background: #fff; font-size: 12pt; }
+
+  /* ── Hide ALL UI chrome ── */
+  #toolbar, #add-controls, #eq-panel, #img-panel,
+  .row-action, .q-img-upload-btn, .q-image-remove,
+  .edit-btn, .logo-upload-hint, .no-print { display: none !important; }
+
+  #paper-wrap { margin-top: 0; padding: 0; }
+  #paper { box-shadow: none; width: 100%; padding: 10mm 12mm 14mm; min-height: 0; }
+
+  /* ── Table borders + padding ── */
+  #qtable td, #qtable th { border: 1px solid #888 !important; padding: 6pt !important; }
+  #qtable th { background: #222 !important; color: #fff !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+
+  /* ── Row backgrounds ── */
+  #qtable tr.main-q-row > td        { background: #eee !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  #qtable tr.sub-q-row  > td        { background: #fff !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  #qtable tr.or-divider-row > td    { background: #fff8dc !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  #qtable tr.module-header-row > td { background: #dce5f3 !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .col-qno-span { background: #c8d5ea !important; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+
+  /* ── Q.No and sub-no columns: ALWAYS display as table-cell ── */
+  .col-qno, .col-qno-span, .col-subno, .col-subno-blank {
+    display: table-cell !important;
+  }
+
+  /* ── Question textareas: hidden; math-preview shown instead ── */
+  textarea.question-cell { display: none !important; }
+  td.col-scheme textarea { display: none !important; }
+
+  .math-preview {
+    display: block !important; background: transparent !important;
+    padding: 0 !important; margin: 0 !important; min-height: 0 !important;
+    font-size: 11pt; line-height: 1.5;
+  }
+
+  /* ── Images in questions ── */
+  .q-image-wrap { resize: none !important; overflow: visible !important; border: none !important; }
+  .q-image-wrap img { width: 100% !important; max-width: 100% !important; height: auto !important; }
+
+  /* ════════════════════════════════════════════════════════════════════
+     BLANK MAIN-Q-ROW PRINT LOGIC  (DOM-restructure approach)
+     ────────────────────────────────────────────────────────────────────
+     preparePrint() physically moves the Q.No cell from the hidden main
+     row into the first sub-row, then hides the now-empty main row via
+     display:none.  afterprint() reverses the move.
+
+     CSS here only needs to:
+       1. Hide the restructured main row (JS sets data-print-blank="1").
+       2. Style the transplanted Q.No cell (data-moved-qno="1") so it
+          looks identical to its original position — same accent bg,
+          border-right, vertical-middle alignment.
+       3. Remove the top border of the first sub-row so the block looks
+          seamless (JS sets data-first-sub="1").
+     ════════════════════════════════════════════════════════════════════ */
+
+  /* Hide the (now-empty) main row entirely */
+  tr.main-q-row[data-print-blank="1"] {
+    display: none !important;
+  }
+
+  /* Transplanted Q.No cell sitting in the first sub-row:
+     mirror the original .col-qno-span appearance */
+  td[data-moved-qno="1"] {
+    text-align: center !important;
+    font-weight: 700 !important;
+    font-size: 13pt !important;
+    vertical-align: middle !important;
+    background: #c8d5ea !important;
+    border-right: 2px solid #1a3a6b !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+    min-width: 36px !important;
+    /* Ensure top border is solid so the cell doesn't bleed into the
+       module-header or OR-divider row above */
+    border-top: 1px solid #888 !important;
+  }
+
+  /* Remove the top border of the first sub-row when Q.No was moved in —
+     the moved cell already carries the correct top border */
+  tr.sub-q-row[data-first-sub="1"] > td:not([data-moved-qno="1"]) {
+    border-top: none !important;
+  }
+
+  /* ── Existing blank-state: hide metadata inputs when main text empty ── */
+  tr.main-q-row[data-blank-main="1"] td.col-marks input,
+  tr.main-q-row[data-blank-main="1"] td.col-bloom select,
+  tr.main-q-row[data-blank-main="1"] td.col-copo input,
+  tr.main-q-row[data-blank-main="1"] td.col-pi input { visibility: hidden !important; }
+
+  /* ── Module name ── */
+  .module-name-input { font-size: 11pt; color: #000 !important; text-align: center !important; }
+
+  /* ── Editable inputs / selects ── */
+  input.editable-cell, select.editable-cell { background: transparent !important; border: none !important; font-size: 10pt; }
+  .college-name-display { font-size: 16pt !important; }
+  #subject-display { font-size: 14pt !important; }
+  #subject-input { display: none !important; }
+
+  /* ── Instructions box ── */
+  .instructions-box { background: transparent !important; }
+  #instructions-text { display: block !important; font-size: 10pt; }
+
+  /* ── Signatory name inputs ── */
+  .sig-name-input {
+    display: block !important; border-bottom: none !important;
+    font-size: 10pt; background: transparent !important;
+  }
+
+  /* ── Scheme mode: show scheme column ── */
+  body.scheme-mode-print .col-scheme {
+    display: table-cell !important; background: #e8f5e9 !important;
+    -webkit-print-color-adjust: exact; print-color-adjust: exact;
+  }
+  body.scheme-mode-print #qtable th.col-scheme { display: table-cell !important; }
+
+  /* ── Scheme print div (injected by preparePrint) ── */
+  .scheme-print-div {
+    display: block !important; font-size: 10pt; line-height: 1.6;
+    white-space: pre-wrap; word-break: break-word;
+    background: transparent !important; color: #000 !important;
+  }
+  .scheme-print-hidden { display: none !important; }
+
+  /* ── Scheme column width in print ── */
+  body.scheme-mode-print td.col-scheme,
+  body.scheme-mode-print th.col-scheme { min-width: 260pt !important; width: 260pt !important; }
+
+  /* ── Marks column minimal in print ── */
+  body.scheme-mode-print td.col-marks,
+  body.scheme-mode-print th.col-marks,
+  body.scheme-mode-print #total-marks-cell { min-width: 20pt !important; width: 20pt !important; }
+
+  /* QP mode marks width */
+  td.col-marks, th.col-marks, #total-marks-cell { min-width: 22pt; width: 22pt; }
+
+  /* ── Question column minimum width with scheme active ── */
+  body.scheme-mode-print td.col-question,
+  body.scheme-mode-print th.col-question { min-width: 110pt !important; }
+}
+</style>
+</head>
+<body>
+
+<!-- ===== TOOLBAR ===== -->
+<div id="toolbar">
+  <h1>📄 Exam Paper Generator</h1>
+  <button class="tb-btn active" id="btn-qp" onclick="setMode('qp')">Question Paper</button>
+  <button class="tb-btn" id="btn-scheme" onclick="setMode('scheme')">Scheme of Evaluation</button>
+  <div class="tb-sep"></div>
+  <!-- Eq Editor + Image Upload side by side (Req. 1b) -->
+  <button class="tb-btn" onclick="togglePanel('eq-panel')">∑ Equation Editor</button>
+  <button class="tb-btn" onclick="togglePanel('img-panel')">🖼 Upload Image</button>
+  <div class="tb-sep"></div>
+  <button class="tb-btn" onclick="addMainQuestion()">+ Main Q</button>
+  <button class="tb-btn" onclick="addModuleHeader()">+ Module</button>
+  <button class="tb-btn" onclick="addOrDivider()">Add OR</button>
+  <div class="tb-sep"></div>
+  <button class="tb-btn" onclick="recalcTotals()">↺ Totals</button>
+  <button class="tb-btn danger" onclick="preparePrint()">🖨 Print / PDF</button>
+  <div class="tb-sep"></div>
+  <button class="tb-btn" id="btn-export-json" onclick="exportToJSON()" title="Export all exam data as a JSON file">💾 Export JSON</button>
+  <button class="tb-btn" id="btn-import-json" onclick="document.getElementById('json-import-input').click()" title="Import exam data from a JSON file">📂 Import JSON</button>
+  <input type="file" id="json-import-input" accept=".json,application/json" style="display:none" onchange="importFromJSON(event)">
+</div>
+
+<!-- ===== PAPER ===== -->
+<div id="paper-wrap"><div id="paper">
+
+  <!-- HEADER -->
+  <div class="paper-header">
+    <div class="logo-area">
+      <div class="logo-placeholder" id="logo-box" onclick="document.getElementById('logo-upload').click()" title="Click to upload logo">
+        <span id="logo-text">Click<br>Upload<br>Logo</span>
+      </div>
+      <input type="file" id="logo-upload" accept="image/*" style="display:none" onchange="uploadLogo(event)">
+      <div class="logo-upload-hint no-print">Click to upload</div>
+    </div>
+    <div class="header-center">
+      <input class="college-name-display" type="text" id="college-name" value="JAIN COLLEGE OF ENGINEERING, BELAGAVI" placeholder="College Name">
+      <input class="dept-name" type="text" id="dept-name" value="Department of Electronics &amp; Communication Engineering" placeholder="Department">
+      <div class="meta-grid">
+        <div class="meta-item"><span class="meta-label">Academic Year:</span><input class="meta-val" type="text" id="acad-year" value="2024-25"></div>
+        <div class="meta-item"><span class="meta-label">Exam Type:</span>
+          <select class="meta-val" id="exam-type">
+            <option>CIE-1</option><option>CIE-2</option><option>CIE-3</option><option>SEE (End Sem)</option><option>Lab Exam</option>
+          </select>
+        </div>
+        <div class="meta-item"><span class="meta-label">Semester:</span>
+          <select class="meta-val" id="semester">
+            <option>I</option><option>II</option><option>III</option><option>IV</option>
+            <option selected>V</option><option>VI</option><option>VII</option><option>VIII</option>
+          </select>
+        </div>
+        <div class="meta-item"><span class="meta-label">Division:</span><input class="meta-val" type="text" id="division" value="A &amp; B"></div>
+        <div class="meta-item"><span class="meta-label">Date:</span><input class="meta-val" type="date" id="exam-date"></div>
+        <div class="meta-item"><span class="meta-label">Time:</span><input class="meta-val" type="text" id="exam-time" value="10:00 AM – 11:00 AM"></div>
+        <div class="meta-item"><span class="meta-label">Max Marks:</span><input class="meta-val" type="number" id="max-marks" value="50" style="width:50px"></div>
+        <div class="meta-item" style="grid-column:2/4"><span class="meta-label">USN:</span><input class="meta-val" type="text" id="usn" placeholder="_ _ _ _ _ _ _ _ _ _ _" style="letter-spacing:2px;font-weight:700"></div>
+      </div>
+      <div class="subject-row" style="margin-top:8px">
+        <span class="subject-label">Subject:</span>
+        <span id="subject-display" onclick="toggleSubjectEdit()">Digital Signal Processing (21EC51)</span>
+        <input type="text" id="subject-input" value="Digital Signal Processing (21EC51)" onblur="toggleSubjectEdit(true)">
+        <button class="edit-btn no-print" onclick="toggleSubjectEdit()">✏ Edit</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- INSTRUCTIONS -->
+  <div class="instructions-box">
+    <label>Instructions to Students</label>
+    <textarea id="instructions-text" rows="2">1. Answer any FIVE full questions choosing ONE full question from each module.  2. Missing data if any may be suitably assumed.  3. Draw neat diagrams wherever necessary.  4. Use of scientific calculators is permitted.</textarea>
+  </div>
+
+  <!-- QUESTION TABLE -->
+  <!-- Column layout: Q.No. | Sub.No. | Question | Scheme | Marks | Bloom | CO-PO | PI | Actions -->
+  <div class="table-wrap">
+  <table id="qtable">
+    <thead>
+      <tr>
+        <th class="col-qno">Q.No.</th>
+        <th class="col-subno"></th><!-- sub-label column header (blank) -->
+        <th class="col-question">Question</th>
+        <th class="col-scheme" style="display:none">Model Answer / Scheme</th>
+        <th class="col-marks">Marks</th>
+        <th class="col-bloom">Bloom's<br>Level</th>
+        <th class="col-copo">CO-PO<br>Mapping</th>
+        <th class="col-pi">PI</th>
+        <th class="col-actions no-print">Actions</th>
+      </tr>
+    </thead>
+    <tbody id="qtable-body"></tbody>
+    <tfoot>
+      <tr class="total-row">
+        <!-- colspan managed by updateSpanningRowColspans():
+             QP mode  = 3 (col-qno + col-subno + col-question)
+             Scheme   = 4 (+ col-scheme)                       -->
+        <td id="total-label-cell" colspan="3"
+            style="text-align:right;font-size:12px;font-weight:700;padding-right:6px;">Total Marks:</td>
+        <td id="total-marks-cell" class="col-marks"
+            style="text-align:center;font-weight:700;font-size:14px;">0</td>
+        <td colspan="3"></td><!-- bloom + copo + pi -->
+        <td class="no-print"></td><!-- actions -->
+      </tr>
+    </tfoot>
+  </table>
+  </div>
+
+  <!-- ADD CONTROLS -->
+  <div id="add-controls" class="no-print">
+    <button class="add-btn" onclick="addMainQuestion()">+ Add Main Question</button>
+    <button class="add-btn secondary" onclick="addModuleHeader()">+ Module Header</button>
+    <button class="add-btn secondary" onclick="addOrDivider()">Add OR Divider</button>
+    <button class="add-btn secondary" onclick="recalcTotals()">↺ Recalculate</button>
+  </div>
+
+  <!-- NOTE -->
+  <div class="note-area">
+    <label>Note: </label>
+    <textarea id="global-note" rows="2" placeholder="Add global exam note here..."></textarea>
+  </div>
+
+  <!-- FOOTER -->
+  <div class="footer-sigs">
+    <div class="sig-col"><div class="sig-line"></div><div class="sig-label">Course Coordinator</div><div class="sig-sublabel">Signature &amp; Date</div><input class="sig-name-input" type="text" placeholder="Name"></div>
+    <div class="sig-col"><div class="sig-line"></div><div class="sig-label">Scrutiny &amp; Moderation Member</div><div class="sig-sublabel">Signature &amp; Date</div><input class="sig-name-input" type="text" placeholder="Name"></div>
+    <div class="sig-col"><div class="sig-line"></div><div class="sig-label">Head of Department (HOD)</div><div class="sig-sublabel">Approval Signature &amp; Date</div><input class="sig-name-input" type="text" placeholder="Name"></div>
+  </div>
+
+</div></div><!-- /paper /paper-wrap -->
+
+<!-- ===== EQUATION EDITOR PANEL ===== -->
+<div id="eq-panel" class="float-panel">
+  <div class="float-panel-header">
+    <span>∑ Equation Editor (LaTeX)</span>
+    <button style="background:none;border:none;color:#fff;cursor:pointer;font-size:16px;line-height:1" onclick="togglePanel('eq-panel')">×</button>
+  </div>
+  <div class="float-panel-body">
+    <!-- Subject tabs for quick shortcuts (Req. 3) -->
+    <div class="eq-tab" id="eq-subject-tabs">
+      <button class="active" onclick="setEqTab(this,'math')">Maths</button>
+      <button onclick="setEqTab(this,'physics')">Physics</button>
+      <button onclick="setEqTab(this,'chemistry')">Chemistry</button>
+      <button onclick="setEqTab(this,'cs')">CS</button>
+      <button onclick="setEqTab(this,'electronics')">Electronics</button>
+      <button onclick="setEqTab(this,'mechanical')">Mechanical</button>
+      <button onclick="setEqTab(this,'civil')">Civil</button>
+      <button onclick="setEqTab(this,'electrical')">Electrical</button>
+    </div>
+    <textarea id="eq-input" placeholder="Enter LaTeX expression…" oninput="previewEquation()"></textarea>
+    <div id="eq-preview"><em style="color:#aaa;font-size:11px">Preview will appear here…</em></div>
+    <div class="eq-shortcuts-wrap">
+      <!-- Maths shortcuts (default) -->
+      <div class="eq-shortcuts" id="sc-math">
+        <span onclick="ins('\\frac{a}{b}')">\frac</span>
+        <span onclick="ins('\\sqrt{x}')">\sqrt</span>
+        <span onclick="ins('\\sum_{i=0}^{n}')">\sum</span>
+        <span onclick="ins('\\int_{a}^{b}')">\int</span>
+        <span onclick="ins('\\oint_{C}')">\oint</span>
+        <span onclick="ins('\\lim_{x \\to \\infty}')">\lim</span>
+        <span onclick="ins('\\alpha')">&alpha;</span>
+        <span onclick="ins('\\beta')">&beta;</span>
+        <span onclick="ins('\\gamma')">&gamma;</span>
+        <span onclick="ins('\\theta')">&theta;</span>
+        <span onclick="ins('\\omega')">&omega;</span>
+        <span onclick="ins('\\pi')">&pi;</span>
+        <span onclick="ins('\\lambda')">&lambda;</span>
+        <span onclick="ins('\\mu')">&mu;</span>
+        <span onclick="ins('\\sigma')">&sigma;</span>
+        <span onclick="ins('x^{2}')">x²</span>
+        <span onclick="ins('x_{n}')">xₙ</span>
+        <span onclick="ins('\\vec{A}')">\vec</span>
+        <span onclick="ins('\\hat{n}')">\hat</span>
+        <span onclick="ins('\\begin{pmatrix}a & b \\\\ c & d\\end{pmatrix}')">matrix</span>
+        <span onclick="ins('\\begin{cases} f_1 & \\text{if } x>0 \\\\ f_2 & \\text{otherwise}\\end{cases}')">cases</span>
+        <span onclick="ins('\\binom{n}{k}')">\binom</span>
+        <span onclick="ins('\\forall x\\,')">∀</span>
+        <span onclick="ins('\\exists x\\,')">∃</span>
+        <span onclick="ins('\\infty')">∞</span>
+        <span onclick="ins('\\partial')">&part;</span>
+        <span onclick="ins('\\nabla')">∇</span>
+        <span onclick="ins('\\mathbb{R}')">ℝ</span>
+        <span onclick="ins('\\cancel{x}')">\cancel</span>
+      </div>
+      <!-- Physics shortcuts -->
+      <div class="eq-shortcuts" id="sc-physics" style="display:none">
+        <span onclick="ins('\\vec{F} = m\\vec{a}')">F=ma</span>
+        <span onclick="ins('\\vb{E}')">\vb{E}</span>
+        <span onclick="ins('\\qty{9.8}{m/s^2}')">\qty</span>
+        <span onclick="ins('\\pdv{f}{x}')">&part;/&part;x</span>
+        <span onclick="ins('\\dv{x}{t}')">dx/dt</span>
+        <span onclick="ins('\\grad{f}')">\grad</span>
+        <span onclick="ins('\\curl{\\vec{A}}')">\curl</span>
+        <span onclick="ins('\\div{\\vec{A}}')">\div</span>
+        <span onclick="ins('\\laplacian{f}')">\laplacian</span>
+        <span onclick="ins('\\hbar')">ℏ</span>
+        <span onclick="ins('\\psi')">ψ</span>
+        <span onclick="ins('\\Psi')">Ψ</span>
+        <span onclick="ins('E = mc^{2}')">E=mc²</span>
+        <span onclick="ins('\\frac{1}{2}mv^{2}')">½mv²</span>
+        <span onclick="ins('\\epsilon_0')">ε₀</span>
+        <span onclick="ins('\\mu_0')">μ₀</span>
+        <span onclick="ins('\\degC')">°C</span>
+        <span onclick="ins('\\begin{pmatrix}E_x\\\\E_y\\\\E_z\\end{pmatrix}')">E⃗ col</span>
+      </div>
+      <!-- Chemistry shortcuts -->
+      <div class="eq-shortcuts" id="sc-chemistry" style="display:none">
+        <span onclick="ins('\\ce{H2O}')">H₂O</span>
+        <span onclick="ins('\\ce{CO2}')">CO₂</span>
+        <span onclick="ins('\\ce{->}')">→</span>
+        <span onclick="ins('\\ce{<=>}')">⇌</span>
+        <span onclick="ins('\\ce{A + B -> C}')">rxn</span>
+        <span onclick="ins('\\ce{^{14}_{6}C}')">isotope</span>
+        <span onclick="ins('\\ce{Na+}')">ion</span>
+        <span onclick="ins('\\ce{SO4^{2-}}')">anion</span>
+        <span onclick="ins('\\ce{[Fe(CN)6]^{3-}}')">complex</span>
+        <span onclick="ins('\\Delta H = ')">ΔH</span>
+        <span onclick="ins('\\Delta G = ')">ΔG</span>
+        <span onclick="ins('\\Delta S = ')">ΔS</span>
+        <span onclick="ins('K_{eq} = ')">Keq</span>
+        <span onclick="ins('\\ce{pH} = -\\log[\\ce{H+}]')">pH</span>
+        <span onclick="ins('n = \\frac{PV}{RT}')">PV=nRT</span>
+        <span onclick="ins('\\ce{CH4}')">CH₄</span>
+        <span onclick="ins('\\ce{C6H12O6}')">glucose</span>
+      </div>
+      <!-- CS shortcuts -->
+      <div class="eq-shortcuts" id="sc-cs" style="display:none">
+        <span onclick="ins('\\BigO{n \\log n}')">O(n log n)</span>
+        <span onclick="ins('\\BigO{n^2}')">O(n²)</span>
+        <span onclick="ins('\\BigO{1}')">O(1)</span>
+        <span onclick="ins('\\BigO{2^n}')">O(2ⁿ)</span>
+        <span onclick="ins('\\Prob{X=x}')">Pr[X]</span>
+        <span onclick="ins('\\lfloor x \\rfloor')">⌊x⌋</span>
+        <span onclick="ins('\\lceil x \\rceil')">⌈x⌉</span>
+        <span onclick="ins('\\oplus')">⊕ XOR</span>
+        <span onclick="ins('\\wedge')">∧ AND</span>
+        <span onclick="ins('\\vee')">∨ OR</span>
+        <span onclick="ins('\\neg')">¬ NOT</span>
+        <span onclick="ins('A \\subseteq B')">⊆</span>
+        <span onclick="ins('A \\cup B')">∪</span>
+        <span onclick="ins('A \\cap B')">∩</span>
+        <span onclick="ins('\\text{if } x > 0 \\text{ then } y \\leftarrow x')">if-then</span>
+        <span onclick="ins('T(n) = 2T(n/2) + \\BigO{n}')">recurrence</span>
+        <span onclick="ins('\\sum_{i=1}^{n} i = \\frac{n(n+1)}{2}')">sum formula</span>
+        <span onclick="ins('\\log_2 n')">log₂n</span>
+      </div>
+      <!-- Electronics shortcuts -->
+      <div class="eq-shortcuts" id="sc-electronics" style="display:none">
+        <span onclick="ins('V = IR')">V=IR</span>
+        <span onclick="ins('P = VI')">P=VI</span>
+        <span onclick="ins('Z = R + jX')">Z=R+jX</span>
+        <span onclick="ins('X_C = \\frac{1}{j\\omega C}')">Xc</span>
+        <span onclick="ins('X_L = j\\omega L')">XL</span>
+        <span onclick="ins('H(j\\omega) = ')">H(jω)</span>
+        <span onclick="ins('H(z) = \\frac{Y(z)}{X(z)}')">H(z)</span>
+        <span onclick="ins('e^{j\\omega t}')">e^jωt</span>
+        <span onclick="ins('\\cos(\\omega t + \\phi)')">cos wave</span>
+        <span onclick="ins('\\mathcal{L}\\{f(t)\\}')">Laplace</span>
+        <span onclick="ins('\\mathcal{Z}\\{x[n]\\}')">Z-Transform</span>
+        <span onclick="ins('\\frac{d^2v}{dt^2} + \\frac{R}{L}\\frac{dv}{dt} + \\frac{v}{LC} = 0')">RLC</span>
+        <span onclick="ins('20\\log_{10}|H|')">dB gain</span>
+        <span onclick="ins('V_{out} = A_v V_{in}')">Av</span>
+        <span onclick="ins('I_D = \\frac{\\mu_n C_{ox}}{2}\\frac{W}{L}(V_{GS}-V_T)^2')">MOSFET Id</span>
+        <span onclick="ins('\\beta = \\frac{I_C}{I_B}')">β BJT</span>
+        <span onclick="ins('\\omega_0 = \\frac{1}{\\sqrt{LC}}')">ω₀ resonance</span>
+      </div>
+      <!-- Mechanical Engineering shortcuts -->
+      <div class="eq-shortcuts" id="sc-mechanical" style="display:none">
+        <span onclick="ins('\\sigma = \\frac{F}{A}')">&sigma;=F/A</span>
+        <span onclick="ins('\\epsilon = \\frac{\\delta L}{L}')">&epsilon;=δL/L</span>
+        <span onclick="ins('\\tau = \\frac{VQ}{Ib}')">&tau;=VQ/Ib</span>
+        <span onclick="ins('E = \\frac{\\sigma}{\\epsilon}')">E=σ/ε</span>
+        <span onclick="ins('\\sigma_{max} = \\frac{Mc}{I}')">σ_max</span>
+        <span onclick="ins('T = \\frac{GJ\\theta}{L}')">Torsion</span>
+        <span onclick="ins('\\int_{a}^{b} f(x)\\,dx')">\int</span>
+        <span onclick="ins('\\oint_{C} \\vec{F}\\cdot d\\vec{r}')">\oint</span>
+        <span onclick="ins('\\dot{Q} = mc\\Delta T')">Q=mcΔT</span>
+        <span onclick="ins('\\eta = \\frac{W_{out}}{Q_{in}}')">η effic.</span>
+        <span onclick="ins('PV = mRT')">PV=mRT</span>
+        <span onclick="ins('\\rho = \\frac{m}{V}')">ρ=m/V</span>
+        <span onclick="ins('\\mu = \\frac{\\tau}{du/dy}')">μ viscosity</span>
+        <span onclick="ins('Re = \\frac{\\rho v D}{\\mu}')">Reynolds</span>
+        <span onclick="ins('\\delta = \\frac{PL}{AE}')">δ defl.</span>
+        <span onclick="ins('\\omega_n = \\sqrt{\\frac{k}{m}}')">&omega;_n</span>
+        <span onclick="ins('\\zeta = \\frac{c}{2\\sqrt{km}}')">&zeta; damp.</span>
+        <span onclick="ins('\\frac{d^2y}{dx^2} + \\frac{P}{EI}y = 0')">Euler col.</span>
+      </div>
+      <!-- Civil Engineering shortcuts -->
+      <div class="eq-shortcuts" id="sc-civil" style="display:none">
+        <span onclick="ins('\\sum F_x = 0')">ΣFx=0</span>
+        <span onclick="ins('\\sum F_y = 0')">ΣFy=0</span>
+        <span onclick="ins('\\sum M = 0')">ΣM=0</span>
+        <span onclick="ins('\\Delta L = \\frac{PL}{AE}')">ΔL</span>
+        <span onclick="ins('\\theta = \\frac{ML}{EI}')">&theta; rot.</span>
+        <span onclick="ins('Q = CIA')">Q=CIA</span>
+        <span onclick="ins('v = \\frac{1}{n} R^{2/3} S^{1/2}')">Manning</span>
+        <span onclick="ins('h_f = \\frac{fLv^2}{2gD}')">Darcy h_f</span>
+        <span onclick="ins('\\frac{p_1}{\\gamma}+\\frac{v_1^2}{2g}+z_1 = \\frac{p_2}{\\gamma}+\\frac{v_2^2}{2g}+z_2')">Bernoulli</span>
+        <span onclick="ins('M = \\frac{wL^2}{8}')">M=wL²/8</span>
+        <span onclick="ins('\\delta_{max} = \\frac{5wL^4}{384EI}')">δ_max UDL</span>
+        <span onclick="ins('p = \\gamma h')">p=γh</span>
+        <span onclick="ins('\\sigma_v = \\gamma z')">&sigma;_v=γz</span>
+        <span onclick="ins('K_a = \\tan^2\\left(45-\\frac{\\phi}{2}\\right)')">Ka Rankine</span>
+        <span onclick="ins('q_u = cN_c + \\gamma D_f N_q + 0.5\\gamma B N_\\gamma')">Terzaghi q_u</span>
+        <span onclick="ins('I = \\frac{bh^3}{12}')">I=bh³/12</span>
+        <span onclick="ins('e = \\frac{wG_s}{S}')">void ratio</span>
+      </div>
+      <!-- Electrical Engineering shortcuts -->
+      <div class="eq-shortcuts" id="sc-electrical" style="display:none">
+        <span onclick="ins('\\tilde{V} = V_m\\angle\\theta')">\tilde{V}</span>
+        <span onclick="ins('\\Phi = BA')">&Phi;=BA</span>
+        <span onclick="ins('\\angle\\theta')">&angle;θ</span>
+        <span onclick="ins('R_1 \\parallel R_2 = \\frac{R_1 R_2}{R_1+R_2}')">R∥R</span>
+        <span onclick="ins('v(t) = V_m\\cos(\\omega t + \\phi)')">v(t)</span>
+        <span onclick="ins('i(t) = I_m\\cos(\\omega t + \\phi)')">i(t)</span>
+        <span onclick="ins('\\mathbf{Z} = R + jX')">Z phasor</span>
+        <span onclick="ins('P = VI\\cos\\phi')">P=VIcosφ</span>
+        <span onclick="ins('Q = VI\\sin\\phi')">Q=VIsinφ</span>
+        <span onclick="ins('S = VI^*')">S=VI*</span>
+        <span onclick="ins('e = -N\\frac{d\\Phi}{dt}')">Faraday</span>
+        <span onclick="ins('\\tau = RC')">&tau;=RC</span>
+        <span onclick="ins('\\tau = \\frac{L}{R}')">&tau;=L/R</span>
+        <span onclick="ins('\\omega_0 = \\frac{1}{\\sqrt{LC}}')">&omega;₀=1/√LC</span>
+        <span onclick="ins('V_{rms} = \\frac{V_m}{\\sqrt{2}}')">V_rms</span>
+        <span onclick="ins('\\eta_T = \\frac{P_{out}}{P_{in}} \\times 100')">&eta; transf.</span>
+        <span onclick="ins('N_s = \\frac{120f}{P}')">Ns sync</span>
+        <span onclick="ins('s = \\frac{N_s - N_r}{N_s}')">slip s</span>
+      </div>
+    </div>
+    <div class="eq-panel-btns">
+      <button class="eq-copy-btn" onclick="copyEquation()">📋 Copy LaTeX</button>
+      <button class="eq-ins-btn" onclick="insertEquationToFocused()">✔ Insert to Question</button>
+    </div>
+  </div>
+</div>
+
+<!-- ===== IMAGE UPLOAD PANEL ===== -->
+<div id="img-panel" class="float-panel right2">
+  <div class="float-panel-header">
+    <span>🖼 Image Upload</span>
+    <button style="background:none;border:none;color:#fff;cursor:pointer;font-size:16px;line-height:1" onclick="togglePanel('img-panel')">×</button>
+  </div>
+  <div class="float-panel-body">
+    <div class="img-target-info" id="img-target-info">Click a question row first, then upload an image for it.</div>
+    <div id="img-drop-zone"
+         onclick="document.getElementById('img-file-input').click()"
+         ondragover="event.preventDefault();this.classList.add('drag-over')"
+         ondragleave="this.classList.remove('drag-over')"
+         ondrop="handleImgDrop(event)">
+      <strong>📁 Click or drag &amp; drop</strong>
+      PNG, JPG, SVG, GIF supported
+    </div>
+    <input type="file" id="img-file-input" accept="image/*" style="display:none" onchange="handleImgFileSelect(event)">
+    <div id="img-panel-preview">
+      <img id="img-panel-thumb" src="" alt="Preview">
+      <div id="img-panel-info"></div>
+    </div>
+    <div id="img-panel-btns" style="display:none">
+      <button id="img-cancel-btn" onclick="clearImgPanel()">✕ Cancel</button>
+      <button id="img-insert-btn" onclick="insertImageToFocusedRow()">✔ Insert into Question</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// =====================================================================
+// STATE
+// =====================================================================
+let questionCounter  = 0;
+let moduleCounter    = 0;
+let focusedQuestionCell = null;   // last textarea focused
+let focusedRowId     = null;      // row id of last focused question cell
+let focusedSchemeCell = null;     // scheme td targeted by Add Image (scheme column)
+let pendingImgDataUrl = null;     // staged image for insertion
+
+const bloomLevels = ['L1 – Remember','L2 – Understand','L3 – Apply','L4 – Analyze','L5 – Evaluate','L6 – Create'];
+
+// =====================================================================
+// PANEL TOGGLE (unified for eq + image panels)
+// =====================================================================
+function togglePanel(id) {
+  const panel = document.getElementById(id);
+  const isOpen = panel.classList.contains('open');
+  // Close all panels first
+  document.querySelectorAll('.float-panel').forEach(p => p.classList.remove('open'));
+  if (!isOpen) panel.classList.add('open');
+}
+
+// =====================================================================
+// MODE (Question Paper / Scheme)
+// =====================================================================
+function setMode(mode) {
+  if (mode === 'scheme') {
+    document.body.classList.add('scheme-mode');
+    document.querySelectorAll('.col-scheme').forEach(el => el.style.display = 'table-cell');
+    document.getElementById('btn-scheme').classList.add('active');
+    document.getElementById('btn-qp').classList.remove('active');
+  } else {
+    document.body.classList.remove('scheme-mode');
+    document.querySelectorAll('.col-scheme').forEach(el => { if (!el.classList.contains('always-show')) el.style.display = 'none'; });
+    document.getElementById('btn-qp').classList.add('active');
+    document.getElementById('btn-scheme').classList.remove('active');
+  }
+  updateSpanningRowColspans();
+}
+
+// =====================================================================
+// SUBJECT EDIT
+// =====================================================================
+let subjectEditing = false;
+function toggleSubjectEdit(forceClose) {
+  const disp = document.getElementById('subject-display');
+  const inp  = document.getElementById('subject-input');
+  if (forceClose || subjectEditing) {
+    disp.textContent = inp.value || 'Click to edit subject';
+    disp.style.display = 'inline'; inp.style.display = 'none'; subjectEditing = false;
+  } else {
+    inp.value = disp.textContent; disp.style.display = 'none';
+    inp.style.display = 'inline'; inp.focus(); subjectEditing = true;
+  }
+}
+
+// =====================================================================
+// LOGO UPLOAD
+// =====================================================================
+function uploadLogo(event) {
+  const file = event.target.files[0]; if (!file) return;
+  const reader = new FileReader();
+  reader.onload = e => { document.getElementById('logo-box').innerHTML = `<img src="${e.target.result}" alt="Logo">`; };
+  reader.readAsDataURL(file);
+}
+
+// =====================================================================
+// HELPERS: BUILD SELECT / INPUTS
+// =====================================================================
+function makeBloomSelect(val) {
+  return `<select class="editable-cell">${bloomLevels.map(b=>`<option ${b===val?'selected':''}>${b}</option>`).join('')}</select>`;
+}
+function makeCOPOInput(val) { return `<input type="text" class="editable-cell" value="${val||'CO1/PO1'}" style="text-align:center;width:100%" placeholder="CO1/PO1">`; }
+function makePIInput(val)   { return `<input type="text" class="editable-cell" value="${val||'1.2.1'}" style="text-align:center;width:100%" placeholder="1.2.1">`; }
+
+function getTableColspan() {
+  // Columns: col-qno + col-subno + col-question + col-marks + col-bloom
+  //          + col-copo + col-pi + col-actions = 8 visible always
+  // + col-scheme when scheme-mode is active = 9
+  // (col-actions is hidden in print via .no-print but still counts for
+  //  module-header / or-divider colspans which are screen-only rows too)
+  const isScheme = document.body.classList.contains('scheme-mode');
+  return isScheme ? 9 : 8;
+}
+
+// Update all spanning rows (module-header, or-divider) when scheme toggled
+function updateSpanningRowColspans() {
+  const isSchemeActive = document.body.classList.contains('scheme-mode');
+  // Visible columns:
+  //   QP mode   : qno | subno | question | marks | bloom | copo | pi | actions  = 8
+  //   Scheme mode: qno | subno | question | SCHEME | marks | bloom | copo | pi | actions = 9
+  const span = isSchemeActive ? 9 : 8;
+  document.querySelectorAll('tr.module-header-row td[colspan], tr.or-divider-row td[colspan]').forEach(td => {
+    td.colSpan = span;
+  });
+  // Total-row label: spans everything up to (but NOT including) the Marks column.
+  //   QP mode   : col-qno(1) + col-subno(1) + col-question(1)             = 3
+  //   Scheme    : col-qno(1) + col-subno(1) + col-question(1) + col-scheme(1) = 4
+  const totalLabelCell = document.getElementById('total-label-cell');
+  if (totalLabelCell) totalLabelCell.colSpan = isSchemeActive ? 4 : 3;
+}
+// =====================================================================
+// MODULE HEADER ROW
+// =====================================================================
+function addModuleHeader(customName) {
+  moduleCounter++;
+  const tbody  = document.getElementById('qtable-body');
+  const modId  = `mod-header-${moduleCounter}`;
+  const modName = customName || `Module ${moduleCounter}`;
+  const span = getTableColspan();
+  const tr = document.createElement('tr');
+  tr.className = 'module-header-row'; tr.id = modId; tr.dataset.type = 'module';
+  tr.innerHTML = `
+    <td colspan="${span}">
+      <input class="module-name-input" type="text" value="${modName}" placeholder="Module Name / Topic">
+      <button class="row-action del no-print" style="float:right;margin-top:2px" onclick="document.getElementById('${modId}').remove()">✕ Remove</button>
+    </td>`;
+  tbody.appendChild(tr);
+}
+
+// =====================================================================
+// ADD MAIN QUESTION
+// Column order: [col-qno] [col-subno-blank] [col-question] [col-scheme]
+//               [col-marks] [col-bloom] [col-copo] [col-pi] [col-actions]
+// The col-subno-blank cell ALWAYS stays visible — it reserves the sub-label
+// column so the main row's cell count matches every sub-row exactly.
+// When sub-questions are added, col-qno gets a rowspan but col-subno-blank
+// remains as an empty cell in the main row only (sub-rows have their own
+// col-subno with "a)", "b)" etc.).
+// =====================================================================
+function addMainQuestion() {
+  questionCounter++;
+  const qNum  = questionCounter;
+  const tbody = document.getElementById('qtable-body');
+  const rowId = `q-main-${qNum}`;
+
+  const tr = document.createElement('tr');
+  tr.className = 'main-q-row'; tr.id = rowId;
+  tr.dataset.qnum = qNum; tr.dataset.type = 'main';
+
+  tr.innerHTML = `
+    <td class="col-qno" id="qno-cell-${qNum}"><strong>Q.${qNum}</strong></td>
+    <td class="col-subno col-subno-blank" id="subno-main-${qNum}"></td>
+    <td class="col-question" id="qcell-main-${qNum}">
+      <textarea class="editable-cell question-cell" rows="2"
+        placeholder="Main question text — or leave blank if using sub-questions only…"
+        data-qid="${qNum}" data-rowid="${rowId}"
+        oninput="autoResize(this);updateMainRowBlankState(this,'${rowId}')"
+        onfocus="trackFocus(this,'${rowId}')"></textarea>
+      <div class="math-preview" id="mp-main-${qNum}"></div>
+      <label class="q-img-upload-btn no-print" onclick="openImgPanelForRow('${rowId}')">📎 Add Image</label>
+    </td>
+    <td class="col-scheme" style="display:none">
+      <textarea class="editable-cell question-cell" rows="2" placeholder="Model answer / marking scheme…"
+        data-qid="${qNum}" data-rowid="${rowId}" data-scheme="1"
+        oninput="autoResize(this)" onfocus="trackFocus(this,'${rowId}')"></textarea>
+      <div class="math-preview" id="mp-scheme-main-${qNum}"></div>
+      <label class="q-img-upload-btn no-print" onclick="openImgPanelForSchemeCell(this.closest('td.col-scheme'))">📎 Add Image</label>
+    </td>
+    <td class="col-marks">
+      <input type="number" class="editable-cell marks-input" min="0" value="0"
+        style="text-align:center;width:30px" onchange="recalcTotals()">
+    </td>
+    <td class="col-bloom">${makeBloomSelect('L1 – Remember')}</td>
+    <td class="col-copo">${makeCOPOInput('')}</td>
+    <td class="col-pi">${makePIInput('')}</td>
+    <td class="col-actions no-print">
+      <button class="row-action" onclick="addSubQuestion(${qNum})">+Sub</button>
+      <button class="row-action del" onclick="deleteRow('${rowId}',${qNum})">✕</button>
+    </td>`;
+
+  tbody.appendChild(tr);
+  autoResizeAll();
+}
+
+// =====================================================================
+// ADD SUB-QUESTION
+// Column order (8 cells — col-qno is rowspanned from the main row):
+// [col-subno (a/b/c)] [col-question] [col-scheme]
+// [col-marks] [col-bloom] [col-copo] [col-pi] [col-actions]
+// =====================================================================
+function addSubQuestion(qNum) {
+  const tbody   = document.getElementById('qtable-body');
+  const subs    = tbody.querySelectorAll(`tr[data-parent="${qNum}"]`);
+  const letters = ['a','b','c','d'];
+  if (subs.length >= 4) { alert('Maximum 4 sub-questions per main question.'); return; }
+  const letter = letters[subs.length];
+  const subId  = `q-sub-${qNum}-${letter}`;
+
+  const tr = document.createElement('tr');
+  tr.className = 'sub-q-row'; tr.id = subId;
+  tr.dataset.qnum   = qNum;
+  tr.dataset.sublet = letter;
+  tr.dataset.parent = qNum;
+  tr.dataset.type   = 'sub';
+
+  // NOTE: col-qno is intentionally absent — the main row's col-qno cell
+  // uses rowspan to cover this row.  All other columns must be present.
+  tr.innerHTML = `
+    <td class="col-subno" id="subno-${subId}"><strong>${letter})</strong></td>
+    <td class="col-question" id="qcell-${subId}">
+      <textarea class="editable-cell question-cell" rows="2"
+        placeholder="Sub-question ${qNum}${letter}…"
+        data-rowid="${subId}"
+        oninput="autoResize(this)" onfocus="trackFocus(this,'${subId}')"></textarea>
+      <div class="math-preview" id="mp-sub-${qNum}-${letter}"></div>
+      <label class="q-img-upload-btn no-print" onclick="openImgPanelForRow('${subId}')">📎 Add Image</label>
+    </td>
+    <td class="col-scheme" style="display:none">
+      <textarea class="editable-cell question-cell" rows="2" placeholder="Model answer / marking scheme…"
+        data-rowid="${subId}" data-scheme="1"
+        oninput="autoResize(this)" onfocus="trackFocus(this,'${subId}')"></textarea>
+      <div class="math-preview" id="mp-scheme-sub-${qNum}-${letter}"></div>
+      <label class="q-img-upload-btn no-print" onclick="openImgPanelForSchemeCell(this.closest('td.col-scheme'))">📎 Add Image</label>
+    </td>
+    <td class="col-marks">
+      <input type="number" class="editable-cell marks-input" min="0" value="5"
+        style="text-align:center;width:30px" onchange="recalcTotals()">
+    </td>
+    <td class="col-bloom">${makeBloomSelect('L2 – Understand')}</td>
+    <td class="col-copo">${makeCOPOInput('')}</td>
+    <td class="col-pi">${makePIInput('')}</td>
+    <td class="col-actions no-print">
+      <button class="row-action del" onclick="deleteSubQuestion('${subId}',${qNum})">✕</button>
+    </td>`;
+
+  // Insert after the main row or the last existing sub-row
+  const mainRow = document.getElementById(`q-main-${qNum}`);
+  let insertAfter = mainRow;
+  tbody.querySelectorAll(`tr[data-parent="${qNum}"]`).forEach(r => { insertAfter = r; });
+  insertAfter.nextSibling
+    ? tbody.insertBefore(tr, insertAfter.nextSibling)
+    : tbody.appendChild(tr);
+
+  updateQNoRowspan(qNum);
+  recalcTotals();
+}
+
+// =====================================================================
+// ROWSPAN: Q.No. cell spans the main row + all its sub-rows.
+//
+// Key invariant:
+//   • main-q-row always has 9 visible cells (col-qno + col-subno-blank + 7 others).
+//   • sub-q-rows always have 8 cells (col-subno + 7 others; col-qno is covered
+//     by the rowspan so is intentionally absent from the DOM).
+//   • col-subno-blank on the main row is NEVER hidden — it permanently holds
+//     the sub-label column slot so main-row cell count never drifts.
+// =====================================================================
+function updateQNoRowspan(qNum) {
+  const qnoCell = document.getElementById(`qno-cell-${qNum}`);
+  if (!qnoCell) return;
+
+  const tbody    = document.getElementById('qtable-body');
+  const subCount = tbody.querySelectorAll(`tr[data-parent="${qNum}"]`).length;
+
+  // rowspan = 1 (main only) when no subs, otherwise main + all subs
+  qnoCell.rowSpan = subCount > 0 ? 1 + subCount : 1;
+
+  // Visual style: accent background when spanning multiple rows
+  if (subCount > 0) {
+    qnoCell.classList.add('col-qno-span');
+  } else {
+    qnoCell.classList.remove('col-qno-span');
+  }
+
+  // col-subno-blank stays visible always — do NOT touch its display.
+  // It reserves the sub-label column in the main row regardless of
+  // whether sub-questions exist.
+}
+
+// =====================================================================
+// DELETE SUB-QUESTION
+// =====================================================================
+function deleteSubQuestion(subId, qNum) {
+  const row = document.getElementById(subId);
+  if (row) row.remove();
+  updateQNoRowspan(qNum);
+  recalcTotals();
+}
+
+// =====================================================================
+// ADD OR DIVIDER
+// =====================================================================
+function addOrDivider() {
+  const tbody = document.getElementById('qtable-body');
+  const tr    = document.createElement('tr');
+  tr.className = 'or-divider-row';
+  const idStr = `or-${Date.now()}`;
+  tr.id = idStr;
+  const span = getTableColspan();
+  tr.innerHTML = `<td colspan="${span}">— OR —<button class="row-action del no-print" style="margin-left:8px" onclick="deleteRow('${idStr}',null)">Remove OR</button></td>`;
+  tbody.appendChild(tr);
+}
+
+// =====================================================================
+// DELETE ROW (main + all sub rows)
+// =====================================================================
+function deleteRow(rowId, qNum) {
+  if (qNum) document.querySelectorAll(`tr[data-parent="${qNum}"]`).forEach(r => r.remove());
+  const row = document.getElementById(rowId);
+  if (row) row.remove();
+  recalcTotals();
+}
+
+// =====================================================================
+// RECALC TOTALS
+// =====================================================================
+function recalcTotals() {
+  let total = 0;
+  document.querySelectorAll('.marks-input').forEach(inp => { total += parseInt(inp.value) || 0; });
+  document.getElementById('total-marks-cell').textContent = total;
+}
+
+// =====================================================================
+// CONDITIONAL BLANK STATE — Main Question Rows
+// If the main question textarea is empty, hide Marks/Bloom/CO-PO/PI
+// controls so those cells appear completely blank.
+// =====================================================================
+function updateMainRowBlankState(textarea, rowId) {
+  const row = document.getElementById(rowId);
+  if (!row || row.dataset.type !== 'main') return;
+  const isEmpty = textarea.value.trim() === '';
+  // Marks input
+  const marksInp = row.querySelector('td.col-marks input');
+  // Bloom select
+  const bloomSel = row.querySelector('td.col-bloom select');
+  // CO-PO input
+  const copoInp  = row.querySelector('td.col-copo input');
+  // PI input
+  const piInp    = row.querySelector('td.col-pi input');
+
+  [marksInp, bloomSel, copoInp, piInp].forEach(el => {
+    if (!el) return;
+    el.style.visibility = isEmpty ? 'hidden' : '';
+  });
+
+  // Mark the row with a data attribute for print CSS
+  if (isEmpty) {
+    row.dataset.blankMain = '1';
+  } else {
+    delete row.dataset.blankMain;
+  }
+}
+
+// Run blank-state check on all existing main rows (e.g. after init)
+function refreshAllMainRowBlankStates() {
+  document.querySelectorAll('tr.main-q-row').forEach(row => {
+    const ta = row.querySelector('textarea.question-cell');
+    if (ta) updateMainRowBlankState(ta, row.id);
+  });
+}
+
+// =====================================================================
+// AUTO RESIZE TEXTAREA
+// =====================================================================
+function autoResize(el) {
+  el.style.height = 'auto';
+  el.style.height = el.scrollHeight + 'px';
+  renderMathPreview(el);
+}
+function autoResizeAll() {
+  document.querySelectorAll('textarea.editable-cell').forEach(el => {
+    el.style.height = 'auto'; el.style.height = el.scrollHeight + 'px';
+  });
+}
+
+// =====================================================================
+// MATH PREVIEW
+// =====================================================================
+function renderMathPreview(textarea) {
+  const text    = textarea.value.trim();
+  const cell    = textarea.closest('td.col-question') || textarea.closest('td.col-scheme') || textarea.parentElement;
+  const preview = cell ? cell.querySelector('.math-preview') : null;
+  if (!preview) return;
+
+  if (!text) { preview.innerHTML = ''; preview.classList.remove('has-latex'); return; }
+
+  const hasLatex = text.includes('$') || text.includes('\\');
+  if (hasLatex) {
+    preview.innerHTML = text;
+    preview.classList.add('has-latex');
+    if (window.MathJax) MathJax.typesetPromise([preview]).catch(e => console.warn(e));
+  } else {
+    preview.textContent = text;
+    preview.classList.remove('has-latex');
+  }
+}
+
+// =====================================================================
+// FOCUS TRACKING
+// =====================================================================
+function trackFocus(el, rowId) {
+  focusedQuestionCell = el;
+  focusedRowId        = rowId;
+  // Clicking a question-column textarea clears any pending scheme-cell target
+  if (!el.dataset.scheme) focusedSchemeCell = null;
+  // Update image panel target label
+  const info = document.getElementById('img-target-info');
+  if (info) {
+    const row = document.getElementById(rowId);
+    const suffix = el.dataset.scheme ? ' (Scheme)' : ' (Question)';
+    const label = row ? (row.dataset.type === 'sub'
+      ? `Target: Q.${row.dataset.qnum}${row.dataset.sublet}`
+      : `Target: Q.${row.dataset.qnum}`) : 'No row selected';
+    info.textContent = `Image will be inserted into: ${label}${suffix}`;
+  }
+}
+
+// =====================================================================
+// IMAGE UPLOAD — panel logic (Req. 1b, 2a, 2b)
+// =====================================================================
+function openImgPanelForRow(rowId) {
+  // Set the focused row so the image goes to the right question cell
+  focusedRowId = rowId;
+  focusedSchemeCell = null; // clear any scheme target
+  const row = document.getElementById(rowId);
+  if (row) {
+    const ta = row.querySelector('td.col-question textarea.question-cell');
+    if (ta) focusedQuestionCell = ta;
+    const info = document.getElementById('img-target-info');
+    const label = row.dataset.type === 'sub'
+      ? `Q.${row.dataset.qnum}${row.dataset.sublet}`
+      : `Q.${row.dataset.qnum}`;
+    info.textContent = `Image will be inserted into: ${label} (Question)`;
+  }
+  togglePanel('img-panel');
+}
+
+// Opens image panel targeting a scheme cell directly (not the question cell)
+function openImgPanelForSchemeCell(schemeCell) {
+  focusedSchemeCell = schemeCell;
+  focusedRowId = null; // clear question-cell target
+  const info = document.getElementById('img-target-info');
+  // Determine label from the row's textarea data attributes
+  const ta = schemeCell ? schemeCell.querySelector('textarea') : null;
+  if (ta) {
+    const qid = ta.dataset.qid || '';
+    const rid = ta.dataset.rowid || '';
+    const row = rid ? document.getElementById(rid) : null;
+    if (row) {
+      const label = row.dataset.type === 'sub'
+        ? `Q.${row.dataset.qnum}${row.dataset.sublet}`
+        : `Q.${qid}`;
+      if (info) info.textContent = `Image will be inserted into: ${label} (Scheme)`;
+    }
+  } else {
+    if (info) info.textContent = `Image will be inserted into: Scheme cell`;
+  }
+  togglePanel('img-panel');
+}
+
+function insertImageToFocusedRow() {
+  if (!pendingImgDataUrl) { alert('No image staged. Please select an image first.'); return; }
+
+  // ── Scheme cell target (from Add Image in scheme column) ──
+  if (focusedSchemeCell) {
+    const wrap = document.createElement('div');
+    wrap.className = 'q-image-wrap';
+    wrap.style.width = '200px';
+    wrap.style.height = 'auto';
+    wrap.innerHTML = `
+      <img src="${pendingImgDataUrl}" alt="Scheme diagram" id="qimg-${Date.now()}">
+      <button class="q-image-remove no-print" title="Remove image" onclick="this.parentElement.remove()">✕</button>`;
+    focusedSchemeCell.appendChild(wrap);
+    clearImgPanel();
+    togglePanel('img-panel');
+    return;
+  }
+
+  // ── Question cell target (from Add Image in question column) ──
+  if (!focusedRowId) { alert('No question row selected. Click a question row first.'); return; }
+  const row = document.getElementById(focusedRowId);
+  if (!row) { alert('Target row not found.'); return; }
+  const qCell = row.querySelector('td.col-question');
+  if (!qCell) { alert('Could not find question cell.'); return; }
+
+  const wrap = document.createElement('div');
+  wrap.className = 'q-image-wrap';
+  wrap.style.width = '200px';
+  wrap.style.height = 'auto';
+  wrap.innerHTML = `
+    <img src="${pendingImgDataUrl}" alt="Question diagram" id="qimg-${Date.now()}">
+    <button class="q-image-remove no-print" title="Remove image" onclick="this.parentElement.remove()">✕</button>`;
+  qCell.appendChild(wrap);
+
+  clearImgPanel();
+  togglePanel('img-panel');
+}
+
+function handleImgFileSelect(event) {
+  const file = event.target.files[0];
+  if (file) stageImage(file);
+  event.target.value = '';
+}
+function handleImgDrop(event) {
+  event.preventDefault();
+  document.getElementById('img-drop-zone').classList.remove('drag-over');
+  const file = event.dataTransfer.files[0];
+  if (file && file.type.startsWith('image/')) stageImage(file);
+}
+function stageImage(file) {
+  const reader = new FileReader();
+  reader.onload = e => {
+    pendingImgDataUrl = e.target.result;
+    const preview = document.getElementById('img-panel-preview');
+    document.getElementById('img-panel-thumb').src = e.target.result;
+    document.getElementById('img-panel-info').textContent = `${file.name}  (${(file.size/1024).toFixed(1)} KB)`;
+    preview.style.display = 'block';
+    document.getElementById('img-panel-btns').style.display = 'flex';
+  };
+  reader.readAsDataURL(file);
+}
+function clearImgPanel() {
+  pendingImgDataUrl = null;
+  document.getElementById('img-panel-thumb').src = '';
+  document.getElementById('img-panel-preview').style.display = 'none';
+  document.getElementById('img-panel-btns').style.display = 'none';
+  document.getElementById('img-file-input').value = '';
+}
+
+
+// =====================================================================
+// EQUATION EDITOR
+// =====================================================================
+// Subject tab switching
+function setEqTab(btn, subject) {
+  document.querySelectorAll('#eq-subject-tabs button').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  document.querySelectorAll('.eq-shortcuts').forEach(el => el.style.display = 'none');
+  const sc = document.getElementById('sc-' + subject);
+  if (sc) sc.style.display = 'flex';
+}
+
+let eqPreviewTimer = null;
+function previewEquation() {
+  clearTimeout(eqPreviewTimer);
+  eqPreviewTimer = setTimeout(() => {
+    const val = document.getElementById('eq-input').value;
+    const preview = document.getElementById('eq-preview');
+    if (!val.trim()) { preview.innerHTML = '<em style="color:#aaa;font-size:11px">Preview will appear here…</em>'; return; }
+    preview.innerHTML = `$$${val}$$`;
+    if (window.MathJax) MathJax.typesetPromise([preview]).catch(()=>{});
+  }, 400);
+}
+
+// Short alias for inserting snippet into eq-input
+function ins(snippet) {
+  const inp   = document.getElementById('eq-input');
+  const start = inp.selectionStart;
+  const val   = inp.value;
+  inp.value   = val.slice(0, start) + snippet + val.slice(inp.selectionEnd);
+  inp.selectionStart = inp.selectionEnd = start + snippet.length;
+  inp.focus();
+  previewEquation();
+}
+
+function copyEquation() {
+  const val = document.getElementById('eq-input').value;
+  navigator.clipboard.writeText(`$${val}$`).then(() => alert('Copied: $' + val + '$'));
+}
+
+function insertEquationToFocused() {
+  const val = document.getElementById('eq-input').value;
+  if (!val.trim()) { alert('Enter a LaTeX expression first.'); return; }
+  if (!focusedQuestionCell) { alert('Click inside a question field first.'); return; }
+  const latex = ` $${val}$ `;
+  const start = focusedQuestionCell.selectionStart || focusedQuestionCell.value.length;
+  const cur   = focusedQuestionCell.value;
+  focusedQuestionCell.value = cur.slice(0, start) + latex + cur.slice(start);
+  focusedQuestionCell.focus();
+  autoResize(focusedQuestionCell);
+  renderMathPreview(focusedQuestionCell);
+}
+
+// =====================================================================
+// PREPARE PRINT
+// =====================================================================
+// Structural transform for blank main-q-rows:
+//
+//   BEFORE (web editor, normal DOM):
+//     <tr class="main-q-row">          ← has data-print-blank set
+//       <td class="col-qno-span" rowspan="3">Q.1</td>   ← anchors rowspan
+//       <td class="col-subno-blank"></td>
+//       <td class="col-question">…empty…</td>
+//       …marks, bloom, copo, pi, actions…
+//     </tr>
+//     <tr class="sub-q-row">           ← first sub (data-first-sub set)
+//       <td class="col-subno">a)</td>
+//       …question, marks, bloom, copo, pi, actions…
+//     </tr>
+//     <tr class="sub-q-row"> …b)… </tr>
+//
+//   AFTER (print DOM):
+//     <tr class="main-q-row" data-print-blank="1">  ← display:none via CSS
+//       (empty — Q.No cell was removed)
+//     </tr>
+//     <tr class="sub-q-row" data-first-sub="1">
+//       <td data-moved-qno="1" rowspan="2">Q.1</td>  ← transplanted, rowspan = subCount
+//       <td class="col-subno">a)</td>
+//       …question, marks, bloom, copo, pi, actions…
+//     </tr>
+//     <tr class="sub-q-row"> …b)… </tr>
+//
+//   afterprint() reverses this exactly.
+// =====================================================================
+function preparePrint() {
+  // 1. Refresh all question-cell math previews (questions + scheme)
+  document.querySelectorAll('textarea.question-cell').forEach(ta => renderMathPreview(ta));
+
+  // 2. Ensure blank-state metadata is up to date
+  refreshAllMainRowBlankStates();
+
+  // ── Blank main-q-row: DOM restructure ─────────────────────────────
+  document.querySelectorAll('tr.main-q-row').forEach(mainRow => {
+    const ta       = mainRow.querySelector('textarea.question-cell');
+    const qNum     = mainRow.dataset.qnum;
+    const subRows  = Array.from(document.querySelectorAll(`tr[data-parent="${qNum}"]`));
+    const subCount = subRows.length;
+
+    if (!ta || ta.value.trim() !== '' || subCount === 0) return;
+
+    // ── Step 1: Mark the main row (CSS will display:none it) ──
+    mainRow.dataset.printBlank = '1';
+
+    // ── Step 2: Pull the Q.No cell out of the main row ──
+    const qnoCell = mainRow.querySelector('.col-qno, .col-qno-span');
+    if (!qnoCell) return;
+
+    // Record original rowspan so afterprint can restore it
+    qnoCell.dataset.origRowspan = qnoCell.rowSpan;
+
+    // Set the new rowspan to cover ONLY the sub-rows (main row is hidden)
+    qnoCell.rowSpan = subCount;
+
+    // Tag the cell so CSS and afterprint() can identify it
+    qnoCell.dataset.movedQno    = '1';
+    qnoCell.dataset.qnumBackup  = qNum;   // fallback for afterprint restore
+
+    // ── Step 3: Transplant into the FIRST sub-row as its first child ──
+    const firstSub = subRows[0];
+    firstSub.dataset.firstSub = '1';
+    firstSub.insertBefore(qnoCell, firstSub.firstChild);
+  });
+
+  // ── Scheme mode ────────────────────────────────────────────────────
+  const isScheme = document.body.classList.contains('scheme-mode');
+  if (isScheme) {
+    document.body.classList.add('scheme-mode-print');
+    document.querySelectorAll('.col-scheme').forEach(el => el.style.display = 'table-cell');
+
+    // Convert scheme textareas → visible divs so content shows in PDF
+    // Prefer the math-preview div (already MathJax-rendered) when it has content;
+    // fall back to a plain text div for non-LaTeX scheme content.
+    document.querySelectorAll('td.col-scheme').forEach(td => {
+      const ta      = td.querySelector('textarea');
+      const preview = td.querySelector('.math-preview');
+      if (!ta) return;
+
+      const content = ta.value || '';
+      if (!content.trim()) return;
+
+      let printDiv;
+      if (preview && preview.classList.contains('has-latex')) {
+        // Clone the already-typeset math-preview div for print
+        printDiv = preview.cloneNode(true);
+        printDiv.className = 'scheme-print-div';
+        printDiv.style.display = 'block';
+      } else {
+        // Plain-text fallback
+        printDiv = document.createElement('div');
+        printDiv.className = 'scheme-print-div';
+        printDiv.innerHTML = content.replace(/\n/g, '<br>');
+      }
+
+      ta.classList.add('scheme-print-hidden');
+      if (preview) preview.classList.add('scheme-print-hidden');
+      td.insertBefore(printDiv, ta);
+      ta.dataset.printDivInserted = '1';
+    });
+
+    // Adjust colspans for spanning rows (scheme adds 1 column)
+    updateSpanningRowColspans();
+  }
+
+  // ── MathJax: fully resolve before triggering window.print() ───────
+  const doprint = () => setTimeout(() => window.print(), 200);
+  if (window.MathJax && MathJax.typesetPromise) {
+    const targets = [
+      document.getElementById('qtable'),
+      ...Array.from(document.querySelectorAll('.scheme-print-div')),
+      ...Array.from(document.querySelectorAll('td.col-scheme .math-preview.has-latex'))
+    ].filter(Boolean);
+    MathJax.typesetPromise(targets).then(doprint).catch(doprint);
+  } else {
+    doprint();
+  }
+}
+
+window.addEventListener('afterprint', () => {
+  // ── Reverse DOM restructure: move Q.No cells back to their main rows ──
+  document.querySelectorAll('td[data-moved-qno="1"]').forEach(qnoCell => {
+    const qNum    = qnoCell.closest('tr')?.dataset?.parent
+                 || qnoCell.closest('tr')?.dataset?.qnum;
+
+    // The main row is identified by data-print-blank on the same qNum
+    // Walk siblings to find it — it's always directly before the first sub-row
+    const firstSubRow = qnoCell.closest('tr');
+    const mainRow     = firstSubRow?.previousElementSibling;
+
+    if (mainRow && mainRow.classList.contains('main-q-row')) {
+      // Restore the original rowspan
+      const origRowspan = parseInt(qnoCell.dataset.origRowspan, 10);
+      if (!isNaN(origRowspan)) qnoCell.rowSpan = origRowspan;
+
+      // Clean up transplant markers
+      delete qnoCell.dataset.movedQno;
+      delete qnoCell.dataset.origRowspan;
+
+      // Re-insert as the first cell of the main row
+      mainRow.insertBefore(qnoCell, mainRow.firstChild);
+    } else {
+      // Fallback: brute-force search by qNum stored on the cell
+      // (handles edge cases where the main row isn't the immediate sibling)
+      const storedQNum = qnoCell.dataset.qnumBackup;
+      if (storedQNum) {
+        const mRow = document.getElementById(`q-main-${storedQNum}`);
+        if (mRow) {
+          const origRowspan = parseInt(qnoCell.dataset.origRowspan, 10);
+          if (!isNaN(origRowspan)) qnoCell.rowSpan = origRowspan;
+          delete qnoCell.dataset.movedQno;
+          delete qnoCell.dataset.origRowspan;
+          delete qnoCell.dataset.qnumBackup;
+          mRow.insertBefore(qnoCell, mRow.firstChild);
+        }
+      }
+    }
+  });
+
+  // ── Clean up row-level print markers ──
+  document.querySelectorAll('tr.main-q-row[data-print-blank]').forEach(row => {
+    delete row.dataset.printBlank;
+  });
+  document.querySelectorAll('tr.sub-q-row[data-first-sub]').forEach(row => {
+    delete row.dataset.firstSub;
+  });
+
+  // ── Restore scheme mode ──
+  document.body.classList.remove('scheme-mode-print');
+  const isScheme = document.body.classList.contains('scheme-mode');
+  document.querySelectorAll('.col-scheme').forEach(el => {
+    el.style.display = isScheme ? 'table-cell' : 'none';
+  });
+
+  // ── Remove injected scheme-print divs, restore textareas ──
+  document.querySelectorAll('td.col-scheme textarea[data-print-div-inserted]').forEach(ta => {
+    const prev = ta.previousSibling;
+    if (prev && prev.classList && prev.classList.contains('scheme-print-div')) prev.remove();
+    ta.classList.remove('scheme-print-hidden');
+    delete ta.dataset.printDivInserted;
+    // Restore the math-preview div visibility
+    const preview = ta.parentElement ? ta.parentElement.querySelector('.math-preview') : null;
+    if (preview) preview.classList.remove('scheme-print-hidden');
+  });
+
+  // ── Restore spanning row colspans ──
+  updateSpanningRowColspans();
+
+  // ── Restore blank-state visibility ──
+  refreshAllMainRowBlankStates();
+});
+
+// Global focus delegation
+document.addEventListener('focusin', e => {
+  if (e.target.classList.contains('question-cell')) {
+    focusedQuestionCell = e.target;
+    const rowId = e.target.dataset.rowid;
+    if (rowId) {
+      focusedRowId = rowId;
+      const row  = document.getElementById(rowId);
+      const info = document.getElementById('img-target-info');
+      // Only update the image-panel label when the focused cell is NOT a scheme cell
+      if (info && row && !e.target.dataset.scheme) {
+        const label = row.dataset.type === 'sub'
+          ? `Q.${row.dataset.qnum}${row.dataset.sublet}`
+          : `Q.${row.dataset.qnum}`;
+        info.textContent = `Image will be inserted into: ${label}`;
+      }
+    }
+  }
+});
+
+// =====================================================================
+// INIT — Sample data
+// =====================================================================
+// =====================================================================
+// EXPORT TO JSON  (💾 Save / Download)
+// =====================================================================
+function exportToJSON() {
+  /* ── 1. Header metadata ─────────────────────────────────────────── */
+  const logoImg = document.querySelector('#logo-box img');
+
+  const header = {
+    collegeName   : document.getElementById('college-name')?.value  || '',
+    deptName      : document.getElementById('dept-name')?.value     || '',
+    acadYear      : document.getElementById('acad-year')?.value     || '',
+    examType      : document.getElementById('exam-type')?.value     || '',
+    semester      : document.getElementById('semester')?.value      || '',
+    division      : document.getElementById('division')?.value      || '',
+    examDate      : document.getElementById('exam-date')?.value     || '',
+    examTime      : document.getElementById('exam-time')?.value     || '',
+    maxMarks      : document.getElementById('max-marks')?.value     || '',
+    usn           : document.getElementById('usn')?.value           || '',
+    subject       : document.getElementById('subject-display')?.textContent || '',
+    instructions  : document.getElementById('instructions-text')?.value     || '',
+    globalNote    : document.getElementById('global-note')?.value   || '',
+    logoSrc       : logoImg ? logoImg.src : '',
+    signatories   : Array.from(document.querySelectorAll('.sig-name-input')).map(i => i.value)
+  };
+
+  /* ── 2. Traverse question table rows ────────────────────────────── */
+  const rows = [];
+  document.querySelectorAll('#qtable-body tr').forEach(tr => {
+    const type = tr.dataset.type; // 'module' | 'main' | 'sub' | undefined(OR)
+
+    /* ── Module header row ── */
+    if (tr.classList.contains('module-header-row')) {
+      rows.push({
+        rowType    : 'module',
+        moduleName : tr.querySelector('.module-name-input')?.value || ''
+      });
+      return;
+    }
+
+    /* ── OR divider row ── */
+    if (tr.classList.contains('or-divider-row')) {
+      rows.push({ rowType: 'or-divider' });
+      return;
+    }
+
+    /* ── Main question row ── */
+    if (tr.classList.contains('main-q-row')) {
+      const qCell    = tr.querySelector('td.col-question');
+      const scmCell  = tr.querySelector('td.col-scheme');
+      const qImgs    = qCell   ? Array.from(qCell.querySelectorAll('.q-image-wrap img')).map(i => ({ src: i.src, width: i.closest('.q-image-wrap')?.style.width || '200px' })) : [];
+      const scmImgs  = scmCell ? Array.from(scmCell.querySelectorAll('.q-image-wrap img')).map(i => ({ src: i.src, width: i.closest('.q-image-wrap')?.style.width || '200px' })) : [];
+
+      rows.push({
+        rowType     : 'main',
+        qNum        : tr.dataset.qnum,
+        questionText: tr.querySelector('td.col-question textarea')?.value    || '',
+        schemeText  : tr.querySelector('td.col-scheme textarea')?.value      || '',
+        marks       : tr.querySelector('td.col-marks input')?.value          || '0',
+        bloom       : tr.querySelector('td.col-bloom select')?.value         || '',
+        copo        : tr.querySelector('td.col-copo input')?.value           || '',
+        pi          : tr.querySelector('td.col-pi input')?.value             || '',
+        qImages     : qImgs,
+        schemeImages: scmImgs
+      });
+      return;
+    }
+
+    /* ── Sub-question row ── */
+    if (tr.classList.contains('sub-q-row')) {
+      const qCell    = tr.querySelector('td.col-question');
+      const scmCell  = tr.querySelector('td.col-scheme');
+      const qImgs    = qCell   ? Array.from(qCell.querySelectorAll('.q-image-wrap img')).map(i => ({ src: i.src, width: i.closest('.q-image-wrap')?.style.width || '200px' })) : [];
+      const scmImgs  = scmCell ? Array.from(scmCell.querySelectorAll('.q-image-wrap img')).map(i => ({ src: i.src, width: i.closest('.q-image-wrap')?.style.width || '200px' })) : [];
+
+      rows.push({
+        rowType     : 'sub',
+        qNum        : tr.dataset.qnum,
+        subLetter   : tr.dataset.sublet,
+        questionText: tr.querySelector('td.col-question textarea')?.value    || '',
+        schemeText  : tr.querySelector('td.col-scheme textarea')?.value      || '',
+        marks       : tr.querySelector('td.col-marks input')?.value          || '0',
+        bloom       : tr.querySelector('td.col-bloom select')?.value         || '',
+        copo        : tr.querySelector('td.col-copo input')?.value           || '',
+        pi          : tr.querySelector('td.col-pi input')?.value             || '',
+        qImages     : qImgs,
+        schemeImages: scmImgs
+      });
+    }
+  });
+
+  /* ── 3. Assemble payload ─────────────────────────────────────────── */
+  const payload = {
+    _meta : { version: 1, exportedAt: new Date().toISOString(), generator: 'ExamPaperGenerator' },
+    header,
+    rows,
+    questionCounter,
+    moduleCounter
+  };
+
+  /* ── 4. Trigger download ─────────────────────────────────────────── */
+  const subjectRaw = (header.subject || 'Exam').replace(/[^a-zA-Z0-9]/g, '_').slice(0, 40);
+  const datePart   = new Date().toISOString().slice(0, 10);
+  const filename   = `Exam_Data_${subjectRaw}_${datePart}.json`;
+
+  const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+  const url  = URL.createObjectURL(blob);
+  const a    = document.createElement('a');
+  a.href = url; a.download = filename;
+  document.body.appendChild(a); a.click();
+  setTimeout(() => { URL.revokeObjectURL(url); a.remove(); }, 1000);
+}
+
+// =====================================================================
+// HELPER: inject images into a question/scheme cell after row creation
+// =====================================================================
+function _reinjectImages(cellSelector, imageDataArray) {
+  if (!imageDataArray || imageDataArray.length === 0) return;
+  const cell = typeof cellSelector === 'string'
+    ? document.querySelector(cellSelector)
+    : cellSelector;
+  if (!cell) return;
+
+  imageDataArray.forEach(imgData => {
+    const wrap = document.createElement('div');
+    wrap.className   = 'q-image-wrap';
+    wrap.style.width  = imgData.width || '200px';
+    wrap.style.height = 'auto';
+    wrap.innerHTML = `
+      <img src="${imgData.src}" alt="diagram" id="qimg-${Date.now()}-${Math.random().toString(36).slice(2)}">
+      <button class="q-image-remove no-print" title="Remove image" onclick="this.parentElement.remove()">✕</button>`;
+    cell.appendChild(wrap);
+  });
+}
+
+// =====================================================================
+// IMPORT FROM JSON  (📂 Load)
+// =====================================================================
+function importFromJSON(event) {
+  const file = event.target.files[0];
+  event.target.value = ''; // reset input so same file can be re-imported
+  if (!file) return;
+
+  const reader = new FileReader();
+  reader.onload = e => {
+    let payload;
+    try {
+      payload = JSON.parse(e.target.result);
+    } catch (err) {
+      alert('❌ Failed to parse JSON file.\n\nMake sure you are selecting a valid Exam Data JSON file exported by this tool.');
+      return;
+    }
+
+    if (!payload.header || !Array.isArray(payload.rows)) {
+      alert('❌ Invalid file format. This does not appear to be a valid Exam Data JSON.');
+      return;
+    }
+
+    /* ── Confirm before overwriting ─────────────────────────────────── */
+    const rowCount = payload.rows.length;
+    if (!confirm(`Import "${file.name}"?\n\nThis will REPLACE the current exam paper (${rowCount} rows).\n\nClick OK to continue.`)) return;
+
+    /* ── 1. Reset counters ───────────────────────────────────────────── */
+    questionCounter = 0;
+    moduleCounter   = 0;
+
+    /* ── 2. Clear existing table body ───────────────────────────────── */
+    document.getElementById('qtable-body').innerHTML = '';
+
+    /* ── 3. Restore header metadata ─────────────────────────────────── */
+    const h = payload.header;
+    const setVal = (id, val) => { const el = document.getElementById(id); if (el) el.value = val; };
+    const setTxt = (id, val) => { const el = document.getElementById(id); if (el) el.textContent = val; };
+
+    setVal('college-name', h.collegeName  || '');
+    setVal('dept-name',    h.deptName     || '');
+    setVal('acad-year',    h.acadYear     || '');
+    setVal('exam-type',    h.examType     || '');
+    setVal('semester',     h.semester     || '');
+    setVal('division',     h.division     || '');
+    setVal('exam-date',    h.examDate     || '');
+    setVal('exam-time',    h.examTime     || '');
+    setVal('max-marks',    h.maxMarks     || '');
+    setVal('usn',          h.usn          || '');
+    setVal('subject-input',h.subject      || '');
+    setVal('instructions-text', h.instructions || '');
+    setVal('global-note',  h.globalNote   || '');
+
+    // Subject display span
+    setTxt('subject-display', h.subject || '');
+
+    // Logo
+    if (h.logoSrc && h.logoSrc.startsWith('data:')) {
+      document.getElementById('logo-box').innerHTML = `<img src="${h.logoSrc}" alt="Logo">`;
+    }
+
+    // Signatories
+    if (Array.isArray(h.signatories)) {
+      const sigInputs = document.querySelectorAll('.sig-name-input');
+      h.signatories.forEach((name, i) => { if (sigInputs[i]) sigInputs[i].value = name; });
+    }
+
+    /* ── 4. Rebuild rows ─────────────────────────────────────────────── */
+    // We track qNum → true so we know which mains have already been created
+    // during sub-row rebuilding (though the JSON order should always put main first).
+    const createdMains = new Set();
+
+    payload.rows.forEach(row => {
+
+      /* Module header */
+      if (row.rowType === 'module') {
+        addModuleHeader(row.moduleName || '');
+        return;
+      }
+
+      /* OR divider */
+      if (row.rowType === 'or-divider') {
+        addOrDivider();
+        return;
+      }
+
+      /* Main question */
+      if (row.rowType === 'main') {
+        // Override questionCounter so IDs are stable
+        questionCounter = parseInt(row.qNum, 10) - 1;
+        addMainQuestion();   // increments questionCounter → becomes row.qNum
+        const qNum = parseInt(row.qNum, 10);
+        createdMains.add(qNum);
+
+        const mainRow = document.getElementById(`q-main-${qNum}`);
+        if (!mainRow) return;
+
+        // Fill question text
+        const qTa = mainRow.querySelector('td.col-question textarea');
+        if (qTa && row.questionText) {
+          qTa.value = row.questionText;
+          autoResize(qTa);
+          renderMathPreview(qTa);
+        }
+
+        // Fill scheme text
+        const scmTa = mainRow.querySelector('td.col-scheme textarea');
+        if (scmTa && row.schemeText) {
+          scmTa.value = row.schemeText;
+          autoResize(scmTa);
+          renderMathPreview(scmTa);
+        }
+
+        // Fill metadata
+        const marksInp = mainRow.querySelector('td.col-marks input');
+        if (marksInp) marksInp.value = row.marks || '0';
+
+        const bloomSel = mainRow.querySelector('td.col-bloom select');
+        if (bloomSel && row.bloom) bloomSel.value = row.bloom;
+
+        const copoInp = mainRow.querySelector('td.col-copo input');
+        if (copoInp && row.copo) copoInp.value = row.copo;
+
+        const piInp = mainRow.querySelector('td.col-pi input');
+        if (piInp && row.pi) piInp.value = row.pi;
+
+        // Re-insert question images
+        if (row.qImages?.length) {
+          _reinjectImages(mainRow.querySelector('td.col-question'), row.qImages);
+        }
+        // Re-insert scheme images
+        if (row.schemeImages?.length) {
+          _reinjectImages(mainRow.querySelector('td.col-scheme'), row.schemeImages);
+        }
+
+        // Apply blank-state logic
+        if (qTa) updateMainRowBlankState(qTa, mainRow.id);
+        return;
+      }
+
+      /* Sub-question */
+      if (row.rowType === 'sub') {
+        const qNum = parseInt(row.qNum, 10);
+        addSubQuestion(qNum);   // appends after last sibling, updates rowspan
+
+        // The just-created sub-row ID follows the naming convention
+        const subId  = `q-sub-${qNum}-${row.subLetter}`;
+        const subRow = document.getElementById(subId);
+        if (!subRow) return;
+
+        const qTa = subRow.querySelector('td.col-question textarea');
+        if (qTa && row.questionText) {
+          qTa.value = row.questionText;
+          autoResize(qTa);
+          renderMathPreview(qTa);
+        }
+
+        const scmTa = subRow.querySelector('td.col-scheme textarea');
+        if (scmTa && row.schemeText) {
+          scmTa.value = row.schemeText;
+          autoResize(scmTa);
+          renderMathPreview(scmTa);
+        }
+
+        const marksInp = subRow.querySelector('td.col-marks input');
+        if (marksInp) marksInp.value = row.marks || '0';
+
+        const bloomSel = subRow.querySelector('td.col-bloom select');
+        if (bloomSel && row.bloom) bloomSel.value = row.bloom;
+
+        const copoInp = subRow.querySelector('td.col-copo input');
+        if (copoInp && row.copo) copoInp.value = row.copo;
+
+        const piInp = subRow.querySelector('td.col-pi input');
+        if (piInp && row.pi) piInp.value = row.pi;
+
+        if (row.qImages?.length) {
+          _reinjectImages(subRow.querySelector('td.col-question'), row.qImages);
+        }
+        if (row.schemeImages?.length) {
+          _reinjectImages(subRow.querySelector('td.col-scheme'), row.schemeImages);
+        }
+      }
+    });
+
+    /* ── 5. Restore counters to imported values (or derived max) ─────── */
+    // Use the saved counters if present; otherwise derive from what was built
+    if (typeof payload.questionCounter === 'number') questionCounter = payload.questionCounter;
+    if (typeof payload.moduleCounter   === 'number') moduleCounter   = payload.moduleCounter;
+
+    /* ── 6. Post-import housekeeping ─────────────────────────────────── */
+    recalcTotals();
+    refreshAllMainRowBlankStates();
+    autoResizeAll();
+
+    /* ── 7. MathJax typeset the entire rebuilt table ─────────────────── */
+    if (window.MathJax && MathJax.typesetPromise) {
+      MathJax.typesetPromise([document.getElementById('qtable')]).catch(() => {});
+    }
+
+    alert(`✅ Import successful!\n${payload.rows.length} rows restored from "${file.name}".`);
+  };
+
+  reader.readAsText(file);
+}
+
+// =====================================================================
+// INIT — Sample data
+// =====================================================================
+window.addEventListener('DOMContentLoaded', () => {
+  document.getElementById('exam-date').value = new Date().toISOString().split('T')[0];
+
+  setTimeout(() => {
+    // ---- Module 1 ----
+    addModuleHeader('Module 1 – Discrete Fourier Transform');
+    addMainQuestion();   // Q1
+    addSubQuestion(1);
+    addSubQuestion(1);
+    addOrDivider();
+    addMainQuestion();   // Q2
+    addSubQuestion(2);
+    addSubQuestion(2);
+
+    // ---- Module 2 ----
+    addModuleHeader('Module 2 – Fast Fourier Transform');
+    addMainQuestion();   // Q3
+    addSubQuestion(3);
+    addSubQuestion(3);
+
+    // Fill sample text
+    const cells = document.querySelectorAll('.question-cell');
+    const samples = [
+      '',   // Q1 main (blank — uses sub-questions)
+      'Define Discrete Time Fourier Transform (DTFT). Derive the expression for DTFT of a finite-duration sequence and state its properties. $X(e^{j\\omega}) = \\sum_{n=-\\infty}^{\\infty} x[n]e^{-j\\omega n}$',
+      'Compute the DFT of the sequence $x[n] = \\{1, 2, 3, 4\\}$ using the definition. Verify your result using the DFT properties.',
+      '',   // Q2 main (blank)
+      'Explain the Radix-2 Decimation-in-Time (DIT) FFT algorithm. Draw the signal flow graph for $N=8$. Compute the number of complex multiplications and additions.',
+      'Given $H(z) = \\frac{1 + 0.5z^{-1}}{1 - 0.75z^{-1} + 0.125z^{-2}}$, find the impulse response $h[n]$ using partial fraction expansion.',
+      '',   // Q3 main (blank)
+      'Describe the Goertzel algorithm and compare its computational complexity with the direct DFT computation for selective frequency evaluation.',
+      'Perform the 8-point DIT FFT for $x[n] = \\cos\\left(\\frac{\\pi n}{4}\\right)$ for $n = 0, 1, \\ldots, 7$.'
+    ];
+    cells.forEach((c, i) => {
+      if (samples[i]) { c.value = samples[i]; autoResize(c); renderMathPreview(c); }
+    });
+
+    const marksInputs = document.querySelectorAll('.marks-input');
+    [0,10,10,0,10,10,0,10,10].forEach((m,i) => { if (marksInputs[i]) marksInputs[i].value = m; });
+    recalcTotals();
+
+    // Apply blank-state formatting after sample data (Q1, Q2, Q3 mains are empty)
+    refreshAllMainRowBlankStates();
+
+    if (window.MathJax) MathJax.typesetPromise([document.getElementById('qtable')]).catch(()=>{});
+  }, 350);
+});
+</script>
+</body>
+</html>
